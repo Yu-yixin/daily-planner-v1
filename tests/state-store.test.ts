@@ -31,7 +31,7 @@ describe("state store", () => {
     expect(state.user_state.date).toBe("2026-05-16");
   });
 
-  it("persists the four state files consistently", async () => {
+  it("persists app state through current_day.json consistently", async () => {
     const baseDir = await mkdtemp(path.join(os.tmpdir(), "state-store-"));
     tempDirs.push(baseDir);
     const paths = resolveStatePaths(baseDir);
@@ -83,11 +83,12 @@ describe("state store", () => {
     }, paths);
 
     const roundTrip = await readAppState(paths);
-    const persistedTasks = JSON.parse(await readFile(paths.tasksPath, "utf8"));
+    const persistedState = JSON.parse(await readFile(paths.currentDayPath, "utf8"));
 
     expect(roundTrip.tasks).toHaveLength(1);
     expect(roundTrip.schedule[0]?.source_task_id).toBe("task-1");
     expect(roundTrip.conversation[0]?.content).toBe("Let's plan your day.");
-    expect(persistedTasks[0].title).toBe("Review probability");
+    expect(persistedState.tasks[0].title).toBe("Review probability");
+    expect(persistedState.conversational_intake_snapshot.messages[0].content).toBe("Let's plan your day.");
   });
 });

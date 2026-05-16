@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 
+import { appStateToPlannerState, plannerStateToAppState } from "@/lib/planner-state/adapters";
+import { readPlannerState, writePlannerState } from "@/lib/planner-state/store";
 import { applyDraggedScheduleItem } from "@/lib/scheduler/apply-updates";
 import type { AppState } from "@/lib/state/schema";
-import { readAppState, writeAppState } from "@/lib/state/store";
 
 const dragRequestSchema = z
   .object({
@@ -17,7 +18,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const body = dragRequestSchema.parse(await request.json());
     const now = new Date();
-    const state = await readAppState(undefined, now);
+    const basePlannerState = await readPlannerState(undefined, now);
+    const state = plannerStateToAppState(basePlannerState);
     const result = applyDraggedScheduleItem({
       tasks: state.tasks,
       schedule: state.schedule,
@@ -46,7 +48,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       },
     };
 
-    await writeAppState(nextState);
+    const nextPlannerState = appStateToPlannerState(nextState, basePlannerState);
+    nextPlannerState.planner_metadata = {
+      ...nextPlannerState.planner_metadata,
+      last_updated: nextState.user_state.last_updated,
+      updated_at: nextState.user_state.last_updated,
+    };
+
+    await writePlannerState(nextPlannerState);
 
     return NextResponse.json({ state: nextState });
   } catch (error) {

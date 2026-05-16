@@ -38,7 +38,7 @@ function resolveConfig(options: DeepSeekClientOptions): {
   return {
     apiKey,
     baseUrl: (options.baseUrl ?? process.env.DEEPSEEK_BASE_URL ?? "https://api.deepseek.com").replace(/\/$/, ""),
-    model: options.model ?? process.env.DEEPSEEK_MODEL ?? "deepseek-v4-flash",
+    model: options.model ?? process.env.DEEPSEEK_MODEL ?? "deepseek-chat",
   };
 }
 
