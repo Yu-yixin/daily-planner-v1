@@ -1,0 +1,49 @@
+{
+  "date": "2026-05-16",
+  "timezone": "Europe/London",
+  "now": "2026-05-16T09:00:00+01:00",
+  "tasks": [
+    {
+      "id": "task-1",
+      "title": "Write planner schema",
+      "dependency": [],
+      "deadline": "2026-05-16T12:00:00+01:00",
+      "duration": 60,
+      "focus_requirement": 4,
+      "reasoning_requirement": 4,
+      "neural_arousal_requirement": 3
+    },
+    {
+      "id": "task-2",
+      "title": "Review tests",
+      "dependency": [
+        "task-1"
+      ],
+      "deadline": "2026-05-16T16:00:00+01:00",
+      "duration": 30,
+      "focus_requirement": 3,
+      "reasoning_requirement": 3,
+      "neural_arousal_requirement": 2
+    }
+  ],
+  "user_state": {
+    "current_focus_capacity": 4,
+    "current_reasoning_capacity": 4,
+    "current_neural_arousal": 3
+  },
+  "time_blocks": [
+    {
+      "id": "block-1",
+      "start": "2026-05-16T09:00:00+01:00",
+      "end": "2026-05-16T11:00:00+01:00",
+      "label": "Morning"
+    },
+    {
+      "id": "block-2",
+      "start": "2026-05-16T13:00:00+01:00",
+      "end": "2026-05-16T15:00:00+01:00",
+      "label": "Afternoon"
+    }
+  ],
+  "completed_task_ids": []
+}

@@ -9,7 +9,7 @@ import {
   type ScheduledEntry,
   type TaskTrace,
   type TradeoffDecision,
-} from "@/lib/agent-planner-v1/schema";
+} from "./schema.ts";
 
 type NormalizedBlock = {
   id: string;

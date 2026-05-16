@@ -1,0 +1,79 @@
+{
+  "schedule_format": "hybrid_timeblock_queue",
+  "generated_at": "2026-05-16T09:00:00+01:00",
+  "date": "2026-05-16",
+  "timezone": "Europe/London",
+  "recompute_triggers": [
+    "new_task_added",
+    "task_completed",
+    "task_skipped",
+    "task_failed",
+    "deadline_changed",
+    "manual_recompute",
+    "user_state_updated"
+  ],
+  "scheduled": [
+    {
+      "task_id": "task-1",
+      "title": "Write planner schema",
+      "block_id": "block-1",
+      "start": "2026-05-16T08:00:00.000Z",
+      "end": "2026-05-16T09:00:00.000Z",
+      "queue_position": 1,
+      "explanation": "Scheduled in Morning after passing hard constraints and winning the explicit ranking pipeline."
+    },
+    {
+      "task_id": "task-2",
+      "title": "Review tests",
+      "block_id": "block-1",
+      "start": "2026-05-16T09:00:00.000Z",
+      "end": "2026-05-16T09:30:00.000Z",
+      "queue_position": 2,
+      "explanation": "Scheduled in Morning after passing hard constraints and winning the explicit ranking pipeline."
+    }
+  ],
+  "unschedulable_task_ids": [],
+  "conflicts": [],
+  "decision_trace": [
+    {
+      "task_id": "task-1",
+      "outcome": "scheduled",
+      "hard_constraint_results": {
+        "dependencies_completed": true,
+        "duration_fits_available_time_block": true,
+        "focus_rule_passed": true,
+        "reasoning_rule_passed": true,
+        "neural_arousal_rule_passed": true
+      },
+      "failure_reasons": [],
+      "ranking_vector": {
+        "deadline_pressure": 180,
+        "dependency_unlocking_priority": 1,
+        "state_match_quality": 0,
+        "duration_fit": 60,
+        "stable_tiebreaker": "task-1"
+      },
+      "explanation": "Scheduled after passing hard constraints and winning the explicit ranking pipeline."
+    },
+    {
+      "task_id": "task-2",
+      "outcome": "scheduled",
+      "hard_constraint_results": {
+        "dependencies_completed": true,
+        "duration_fits_available_time_block": true,
+        "focus_rule_passed": true,
+        "reasoning_rule_passed": true,
+        "neural_arousal_rule_passed": true
+      },
+      "failure_reasons": [],
+      "ranking_vector": {
+        "deadline_pressure": 360,
+        "dependency_unlocking_priority": 0,
+        "state_match_quality": 3,
+        "duration_fit": 30,
+        "stable_tiebreaker": "task-2"
+      },
+      "explanation": "Scheduled after passing hard constraints and winning the explicit ranking pipeline."
+    }
+  ]
+}
