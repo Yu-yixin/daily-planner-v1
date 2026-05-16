@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "runtime_mode": "real",
+  "model": "deepseek-chat",
+  "response_valid_json": true,
+  "contract_valid": true,
+  "used_mock": false,
+  "error": null,
+  "state_file_modified": false,
+  "report": "reports/runtime/deepseek_smoke_result.json",
+  "checked_at": "2026-05-16T14:02:46.057Z",
+  "assistant_message_preview": "What is the main goal of your project?"
+}
