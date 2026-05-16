@@ -62,4 +62,48 @@ describe("storage", () => {
       ),
     ).rejects.toThrow();
   });
+
+  it("keeps the previous valid state when an invalid overwrite is rejected", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "planner-storage-"));
+    tempDirs.push(dir);
+    const paths = resolveStoragePaths(dir);
+    const first = createBaseDay(new Date("2026-05-16T09:00:00+01:00"));
+    const second = createBaseDay(new Date("2026-05-16T12:00:00+01:00"));
+
+    first.tasks = [
+      {
+        id: "task-1",
+        title: "Write schema",
+        description: "Ship schema",
+        type: "coding",
+        tags: [],
+        importance: 5,
+        urgency: 5,
+        estimated_minutes: 60,
+        energy_required: "high",
+        status: "done",
+        planned_start: "09:00",
+        planned_end: "10:00",
+        actual_minutes: 60,
+        feedback_history: [],
+        ai_reason_hidden: "",
+      },
+    ];
+    first.current_task_id = null;
+
+    await writeCurrentDay(first, paths);
+
+    second.tasks = [
+      {
+        ...first.tasks[0],
+        status: "pending",
+      },
+    ];
+    second.current_task_id = "task-1";
+
+    await expect(writeCurrentDay(second, paths)).rejects.toThrow(/cannot become pending/i);
+
+    const readBack = await readCurrentDay(paths);
+    expect(readBack.tasks[0]?.status).toBe("done");
+  });
 });

@@ -11,6 +11,7 @@ import {
   plannerStateToAppState,
 } from "@/lib/planner-state/adapters";
 import { plannerStateSchema, type PlannerState } from "@/lib/planner-state/schema";
+import { reconcilePlannerState } from "@/lib/planner-state/reconcile";
 import { validatePlannerState } from "@/lib/planner-state/validate";
 
 export type PlannerStatePaths = {
@@ -153,6 +154,10 @@ export async function readPlannerState(paths = resolvePlannerStatePaths(), now =
 export async function writePlannerState(state: PlannerState, paths = resolvePlannerStatePaths()): Promise<void> {
   const parsed = plannerStateSchema.parse(state);
   validatePlannerState(parsed);
+  const reconciliationIssues = reconcilePlannerState(parsed);
+  if (reconciliationIssues.length > 0) {
+    throw new Error(`Planner state reconciliation failed: ${reconciliationIssues[0]?.message ?? "unknown issue"}`);
+  }
   await ensureDirs(paths);
 
   const serialized = JSON.stringify(parsed, null, 2);
