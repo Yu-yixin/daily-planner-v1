@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env
+.env.local
+*.log
+data/current_day.json
+data/backups/
+tsconfig.tsbuildinfo
