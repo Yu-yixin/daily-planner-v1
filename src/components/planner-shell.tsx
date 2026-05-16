@@ -2,12 +2,20 @@
 
 import { startTransition, useEffect, useState } from "react";
 
+import type { PlanCurrentTaskResponse, StructuredTask } from "@/lib/conversational/schema";
+import { finishPlanningPhrase } from "@/lib/conversational/schema";
 import type { MessageCatalog } from "@/i18n/messages";
 import { useLanguage } from "@/i18n/useLanguage";
 import type { DayState, PlannerContractOutput, PlannerTask, TaskStatus } from "@/lib/schema";
-import { sortByTime } from "@/lib/utils";
+import { buildId, sortByTime } from "@/lib/utils";
 
 type Mode = "next" | "global";
+type ChatBusyAction = "send" | "finish" | null;
+type ChatPanelMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+};
 type StatusMessage =
   | { kind: "loading" }
   | { kind: "plannerLoaded" }
@@ -21,6 +29,9 @@ type StatusMessage =
   | { kind: "currentTaskStarted" }
   | { kind: "noCurrentTaskToUpdate" }
   | { kind: "feedbackFailed" }
+  | { kind: "chatRequestFailed" }
+  | { kind: "planCurrentTaskFailed" }
+  | { kind: "conversationPlanReady" }
   | { kind: "taskMarked"; status: TaskStatus };
 
 async function parseJson(response: Response): Promise<DayState | PlannerContractOutput> {
@@ -60,6 +71,10 @@ function formatTaskStatus(status: TaskStatus, t: MessageCatalog): string {
   return t.taskStatuses[status];
 }
 
+function formatTaskPriority(priority: StructuredTask["priority"], t: MessageCatalog): string {
+  return t.taskPriorities[priority];
+}
+
 function formatEnergyLevel(level: PlannerTask["energy_required"], t: MessageCatalog): string {
   return t.energyLevels[level];
 }
@@ -90,6 +105,12 @@ function getStatusMessage(statusMessage: StatusMessage, t: MessageCatalog): stri
       return t.noCurrentTaskToUpdate;
     case "feedbackFailed":
       return t.failedSubmitFeedback;
+    case "chatRequestFailed":
+      return t.failedChatRequest;
+    case "planCurrentTaskFailed":
+      return t.failedPlanCurrentTask;
+    case "conversationPlanReady":
+      return t.conversationPlanReady;
     case "taskMarked":
       return t.taskMarkedAs(formatTaskStatus(statusMessage.status, t));
     default:
@@ -97,12 +118,24 @@ function getStatusMessage(statusMessage: StatusMessage, t: MessageCatalog): stri
   }
 }
 
+function buildRawTaskInput(messages: ChatPanelMessage[]): string {
+  return messages
+    .filter((message) => message.role === "user" && message.content.trim() !== finishPlanningPhrase)
+    .map((message) => message.content.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function PlannerShell(): React.ReactElement {
   const { language, setLanguage, t } = useLanguage();
   const [day, setDay] = useState<DayState | null>(null);
   const [mode, setMode] = useState<Mode>("next");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [rawInput, setRawInput] = useState("");
+  const [chatMessages, setChatMessages] = useState<ChatPanelMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusyAction, setChatBusyAction] = useState<ChatBusyAction>(null);
+  const [structuredTasks, setStructuredTasks] = useState<StructuredTask[]>([]);
+  const [plannedCurrentTask, setPlannedCurrentTask] = useState<PlanCurrentTaskResponse["current_task"] | null>(null);
   const [actualMinutes, setActualMinutes] = useState("");
   const [energy, setEnergy] = useState("3");
   const [anxiety, setAnxiety] = useState("2");
@@ -114,13 +147,13 @@ export function PlannerShell(): React.ReactElement {
     void loadDay();
   }, []);
 
-  async function loadDay(): Promise<void> {
+  async function loadDay(successMessage: StatusMessage = { kind: "plannerLoaded" }): Promise<void> {
     setBusyKey("load");
     try {
       const nextDay = await requestDay();
       setDay(nextDay);
-      setSelectedTaskId((current) => current ?? nextDay.current_task_id ?? nextDay.tasks[0]?.id ?? null);
-      setStatusMessage({ kind: "plannerLoaded" });
+      setSelectedTaskId(nextDay.current_task_id ?? nextDay.tasks[0]?.id ?? null);
+      setStatusMessage(successMessage);
     } catch {
       setStatusMessage({ kind: "loadFailed" });
     } finally {
@@ -135,34 +168,6 @@ export function PlannerShell(): React.ReactElement {
       setSelectedTaskId(payload.current_task_id ?? payload.tasks[0]?.id ?? null);
       setStatusMessage(successMessage);
     });
-  }
-
-  async function createDay(): Promise<void> {
-    if (!rawInput.trim()) {
-      setStatusMessage({ kind: "addAtLeastOneTask" });
-      return;
-    }
-
-    setBusyKey("create");
-    try {
-      const response = await fetch("/api/day/create", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ raw_input: rawInput }),
-      });
-      if (!response.ok) {
-        throw new Error("Failed to create planner day.");
-      }
-      await refreshFromResponse(response, { kind: "createdFreshDay" });
-      setMode("next");
-      setRawInput("");
-    } catch {
-      setStatusMessage({ kind: "createFailed" });
-    } finally {
-      setBusyKey(null);
-    }
   }
 
   async function regenerate(): Promise<void> {
@@ -245,6 +250,144 @@ export function PlannerShell(): React.ReactElement {
       setStatusMessage({ kind: "feedbackFailed" });
     } finally {
       setBusyKey(null);
+    }
+  }
+
+  async function sendChatMessage(): Promise<void> {
+    if (!chatInput.trim()) {
+      return;
+    }
+
+    const userMessage: ChatPanelMessage = {
+      id: buildId("chat", chatMessages.length),
+      role: "user",
+      content: chatInput.trim(),
+    };
+    const nextMessages = [...chatMessages, userMessage];
+
+    setChatMessages(nextMessages);
+    setChatInput("");
+    setChatBusyAction("send");
+    setStructuredTasks([]);
+    setPlannedCurrentTask(null);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          rawTaskInput: buildRawTaskInput(nextMessages),
+        }),
+      });
+      if (!response.ok) {
+        throw new Error("Failed to clarify tasks.");
+      }
+
+      const payload = (await response.json()) as
+        | { mode: "clarify"; assistantMessage: string }
+        | { mode: "structured_tasks"; tasks: StructuredTask[] };
+
+      if (payload.mode !== "clarify") {
+        throw new Error("Expected clarify mode before finish.");
+      }
+
+      startTransition(() => {
+        setChatMessages([
+          ...nextMessages,
+          {
+            id: buildId("chat", nextMessages.length),
+            role: "assistant",
+            content: payload.assistantMessage,
+          },
+        ]);
+      });
+    } catch {
+      setStatusMessage({ kind: "chatRequestFailed" });
+    } finally {
+      setChatBusyAction(null);
+    }
+  }
+
+  async function finishPlanning(): Promise<void> {
+    if (!buildRawTaskInput(chatMessages) && !chatInput.trim()) {
+      setStatusMessage({ kind: "addAtLeastOneTask" });
+      return;
+    }
+
+    const carryMessage = chatInput.trim()
+      ? [
+          {
+            id: buildId("chat", chatMessages.length),
+            role: "user" as const,
+            content: chatInput.trim(),
+          },
+        ]
+      : [];
+    const finishMessage: ChatPanelMessage = {
+      id: buildId("chat", chatMessages.length + carryMessage.length + 1),
+      role: "user",
+      content: finishPlanningPhrase,
+    };
+    const nextMessages = [...chatMessages, ...carryMessage, finishMessage];
+
+    setChatMessages(nextMessages);
+    setChatInput("");
+    setChatBusyAction("finish");
+
+    try {
+      const chatResponse = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          rawTaskInput: buildRawTaskInput(nextMessages),
+        }),
+      });
+      if (!chatResponse.ok) {
+        throw new Error("Failed to finalize structured tasks.");
+      }
+
+      const chatPayload = (await chatResponse.json()) as
+        | { mode: "clarify"; assistantMessage: string }
+        | { mode: "structured_tasks"; tasks: StructuredTask[] };
+
+      if (chatPayload.mode !== "structured_tasks") {
+        throw new Error("Expected structured tasks after finish phrase.");
+      }
+
+      const planResponse = await fetch("/api/plan-current-task", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tasks: chatPayload.tasks,
+        }),
+      });
+      if (!planResponse.ok) {
+        throw new Error("Failed to schedule current task.");
+      }
+
+      const planPayload = (await planResponse.json()) as PlanCurrentTaskResponse;
+      startTransition(() => {
+        setStructuredTasks(chatPayload.tasks);
+        setPlannedCurrentTask(planPayload.current_task);
+        setMode("next");
+      });
+      await loadDay({ kind: "conversationPlanReady" });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("schedule current task")) {
+        setStatusMessage({ kind: "planCurrentTaskFailed" });
+      } else {
+        setStatusMessage({ kind: "chatRequestFailed" });
+      }
+    } finally {
+      setChatBusyAction(null);
     }
   }
 
@@ -341,17 +484,22 @@ export function PlannerShell(): React.ReactElement {
               onSelectTask={setSelectedTaskId}
             />
           )}
+
+          <TaskDetailPanel t={t} task={selectedTask} />
         </div>
 
         <div className="space-y-6">
-          <CreateDayPanel
-            busy={busyKey === "create"}
-            rawInput={rawInput}
+          <ConversationPanel
+            chatBusyAction={chatBusyAction}
+            chatInput={chatInput}
+            messages={chatMessages}
+            plannedCurrentTask={plannedCurrentTask}
+            structuredTasks={structuredTasks}
             t={t}
-            onCreateDay={createDay}
-            onRawInputChange={setRawInput}
+            onChatInputChange={setChatInput}
+            onFinishPlanning={finishPlanning}
+            onSendMessage={sendChatMessage}
           />
-          <TaskDetailPanel t={t} task={selectedTask} />
         </div>
       </section>
     </main>
@@ -367,46 +515,97 @@ function Metric({ label, value }: { label: string; value: string }): React.React
   );
 }
 
-function CreateDayPanel({
-  busy,
-  rawInput,
+function ConversationPanel({
+  chatBusyAction,
+  chatInput,
+  messages,
+  plannedCurrentTask,
+  structuredTasks,
   t,
-  onCreateDay,
-  onRawInputChange,
+  onChatInputChange,
+  onFinishPlanning,
+  onSendMessage,
 }: {
-  busy: boolean;
-  rawInput: string;
+  chatBusyAction: ChatBusyAction;
+  chatInput: string;
+  messages: ChatPanelMessage[];
+  plannedCurrentTask: PlanCurrentTaskResponse["current_task"] | null;
+  structuredTasks: StructuredTask[];
   t: MessageCatalog;
-  onCreateDay: () => Promise<void>;
-  onRawInputChange: (value: string) => void;
+  onChatInputChange: (value: string) => void;
+  onFinishPlanning: () => Promise<void>;
+  onSendMessage: () => Promise<void>;
 }): React.ReactElement {
   return (
     <section className="rounded-[28px] border border-slate-200 bg-white/90 p-5 shadow-card">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">{t.addTasks}</p>
-        <h2 className="font-display text-3xl text-ink">{t.createDayHeading}</h2>
-        <p className="text-sm leading-6 text-slate-600">{t.createDayDescription}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">{t.chatPanelEyebrow}</p>
+        <h2 className="font-display text-3xl text-ink">{t.chatPanelTitle}</h2>
+        <p className="text-sm leading-6 text-slate-600">{t.chatPanelDescription}</p>
       </div>
 
-      <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="raw-input">
-        {t.todaysTasks}
+      <div aria-label={t.chatTranscriptLabel} className="mt-4 min-h-72 space-y-3 rounded-[24px] bg-slate-50 p-4">
+        {messages.length === 0 ? <p className="text-sm leading-6 text-slate-600">{t.chatEmptyState}</p> : null}
+        {messages.map((message) => (
+          <div
+            className={`max-w-[90%] rounded-[22px] px-4 py-3 text-sm leading-6 ${
+              message.role === "user"
+                ? "ml-auto bg-slate-950 text-white"
+                : "bg-white text-slate-700 shadow-sm"
+            }`}
+            key={message.id}
+          >
+            {message.content}
+          </div>
+        ))}
+      </div>
+
+      <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="chat-input">
+        {t.chatInputLabel}
       </label>
       <textarea
-        className="mt-2 min-h-52 w-full rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-4 text-sm leading-6 outline-none transition focus:border-teal-500 focus:bg-white"
-        id="raw-input"
-        onChange={(event) => onRawInputChange(event.target.value)}
-        placeholder={t.rawInputPlaceholder}
-        value={rawInput}
+        className="mt-2 min-h-32 w-full rounded-[24px] border border-slate-200 bg-white px-4 py-4 text-sm leading-6 outline-none transition focus:border-teal-500"
+        id="chat-input"
+        onChange={(event) => onChatInputChange(event.target.value)}
+        placeholder={t.chatInputPlaceholder}
+        value={chatInput}
       />
 
-      <button
-        className={`${actionClasses("primary")} mt-4 w-full justify-center`}
-        disabled={busy}
-        onClick={() => void onCreateDay()}
-        type="button"
-      >
-        {busy ? t.creatingDay : t.createDay}
-      </button>
+      <p className="mt-3 text-xs leading-5 text-slate-500">{t.finishPlanningHint}</p>
+
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <button
+          className={`${actionClasses("primary")} flex-1 justify-center`}
+          disabled={chatBusyAction !== null || !chatInput.trim()}
+          onClick={() => void onSendMessage()}
+          type="button"
+        >
+          {chatBusyAction === "send" ? t.sendingMessage : t.sendMessage}
+        </button>
+        <button
+          className={`${actionClasses("muted")} flex-1 justify-center`}
+          disabled={chatBusyAction !== null}
+          onClick={() => void onFinishPlanning()}
+          type="button"
+        >
+          {chatBusyAction === "finish" ? t.sendingMessage : finishPlanningPhrase}
+        </button>
+      </div>
+
+      {structuredTasks.length > 0 ? (
+        <div className="mt-5 rounded-[24px] bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-900">{t.chatStructuredTasksReady(structuredTasks.length)}</p>
+          {plannedCurrentTask ? (
+            <div className="mt-3 space-y-2 text-sm text-slate-600">
+              <p className="font-semibold text-slate-900">{plannedCurrentTask.title}</p>
+              <p>
+                {t.priorityLabel}: {formatTaskPriority(plannedCurrentTask.priority, t)}
+              </p>
+              <p>{t.estimateChip(plannedCurrentTask.duration_min)}</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

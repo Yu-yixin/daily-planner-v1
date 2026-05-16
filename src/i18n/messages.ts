@@ -1,4 +1,5 @@
 import type { EnergyLevel, TaskStatus } from "@/lib/schema";
+import type { StructuredTask } from "@/lib/conversational/schema";
 
 export type Language = "en" | "zh";
 
@@ -32,6 +33,17 @@ export type MessageCatalog = {
   rawInputPlaceholder: string;
   createDay: string;
   creatingDay: string;
+  chatPanelEyebrow: string;
+  chatPanelTitle: string;
+  chatPanelDescription: string;
+  chatTranscriptLabel: string;
+  chatEmptyState: string;
+  chatInputLabel: string;
+  chatInputPlaceholder: string;
+  sendMessage: string;
+  sendingMessage: string;
+  finishPlanningHint: string;
+  priorityLabel: string;
   noScheduledTaskYet: string;
   currentFocus: string;
   whyPlannerChoseThis: string;
@@ -70,6 +82,10 @@ export type MessageCatalog = {
   currentTaskStarted: string;
   noCurrentTaskToUpdate: string;
   failedSubmitFeedback: string;
+  failedChatRequest: string;
+  failedPlanCurrentTask: string;
+  conversationPlanReady: string;
+  chatStructuredTasksReady: (count: number) => string;
   estimateChip: (minutes: number) => string;
   energyChip: (energy: string) => string;
   statusChip: (status: string) => string;
@@ -77,6 +93,7 @@ export type MessageCatalog = {
   feedbackEntrySummary: (actual: string, energy: string, anxiety: string) => string;
   taskMarkedAs: (status: string) => string;
   taskStatuses: Record<TaskStatus, string>;
+  taskPriorities: Record<StructuredTask["priority"], string>;
   energyLevels: Record<EnergyLevel, string>;
 };
 
@@ -106,7 +123,19 @@ export const messages: Record<Language, MessageCatalog> = {
     rawInputPlaceholder: "Write planner schema 60m\nReply to investor emails 30m\nDebug event route 90m",
     createDay: "Create Day",
     creatingDay: "Creating day...",
-    noScheduledTaskYet: "No scheduled task yet. Create a day from the panel on the right.",
+    chatPanelEyebrow: "Conversational Planning",
+    chatPanelTitle: "Clarify tasks before scheduling",
+    chatPanelDescription:
+      "Chat on the right, then finish with the exact phrase and the planner will schedule from the server's current time.",
+    chatTranscriptLabel: "Planning chat",
+    chatEmptyState: "Tell me what you need to do. I will ask short follow-up questions before planning.",
+    chatInputLabel: "Message",
+    chatInputPlaceholder: "Example: Write planner schema, about 60 minutes, high priority",
+    sendMessage: "Send",
+    sendingMessage: "Sending...",
+    finishPlanningHint: "When the task list feels complete, use the finish button to send the exact planning phrase.",
+    priorityLabel: "Priority",
+    noScheduledTaskYet: "No scheduled task yet. Use the chat panel on the right to clarify tasks and start planning.",
     currentFocus: "Current Focus",
     whyPlannerChoseThis: "Why the planner chose this",
     startFreshHint: "If you are starting fresh, switch the task into an active state first.",
@@ -144,6 +173,10 @@ export const messages: Record<Language, MessageCatalog> = {
     currentTaskStarted: "Current task started.",
     noCurrentTaskToUpdate: "There is no current task to update.",
     failedSubmitFeedback: "Failed to submit feedback.",
+    failedChatRequest: "Failed to send the chat request.",
+    failedPlanCurrentTask: "Failed to schedule the current task from the structured task list.",
+    conversationPlanReady: "Conversational planning is ready and the first scheduled task is now the current task.",
+    chatStructuredTasksReady: (count) => `${count} structured task${count === 1 ? "" : "s"} ready for planning.`,
     estimateChip: (minutes) => `${minutes} min estimate`,
     energyChip: (energy) => `Energy: ${energy}`,
     statusChip: (status) => `Status: ${status}`,
@@ -158,6 +191,11 @@ export const messages: Record<Language, MessageCatalog> = {
       skipped: "Skipped",
       not_done: "Not Done",
       rescheduled: "Rescheduled",
+    },
+    taskPriorities: {
+      high: "High",
+      medium: "Medium",
+      low: "Low",
     },
     energyLevels: {
       low: "Low",
@@ -189,7 +227,18 @@ export const messages: Record<Language, MessageCatalog> = {
     rawInputPlaceholder: "编写 planner schema 60m\n回复投资人邮件 30m\n调试 event route 90m",
     createDay: "创建今日计划",
     creatingDay: "正在创建今日计划...",
-    noScheduledTaskYet: "还没有已安排的任务。请先在右侧面板创建今天的计划。",
+    chatPanelEyebrow: "对话式规划",
+    chatPanelTitle: "先澄清任务，再开始排程",
+    chatPanelDescription: "在右侧聊天补全任务信息，完成后发送固定短语，系统会按服务器当前时间开始安排。",
+    chatTranscriptLabel: "规划对话",
+    chatEmptyState: "先告诉我你今天要做什么。我会在真正开始排程前，先问几个简短但有用的问题。",
+    chatInputLabel: "消息",
+    chatInputPlaceholder: "例如：编写 planner schema，大约 60 分钟，高优先级",
+    sendMessage: "发送",
+    sendingMessage: "发送中...",
+    finishPlanningHint: "当任务信息已经补全时，使用完成按钮发送固定规划短语。",
+    priorityLabel: "优先级",
+    noScheduledTaskYet: "还没有已安排的任务。请先在右侧聊天面板澄清任务并开始规划。",
     currentFocus: "当前重点",
     whyPlannerChoseThis: "规划器为何选择这个任务",
     startFreshHint: "如果你现在刚开始，请先把这个任务切换为进行中状态。",
@@ -227,6 +276,10 @@ export const messages: Record<Language, MessageCatalog> = {
     currentTaskStarted: "当前任务已开始。",
     noCurrentTaskToUpdate: "当前没有可更新的任务。",
     failedSubmitFeedback: "提交反馈失败。",
+    failedChatRequest: "发送对话请求失败。",
+    failedPlanCurrentTask: "根据结构化任务安排当前任务失败。",
+    conversationPlanReady: "对话式规划已完成，第一个已安排任务现在就是当前任务。",
+    chatStructuredTasksReady: (count) => `已生成 ${count} 个结构化任务，可继续排程。`,
     estimateChip: (minutes) => `预估 ${minutes} 分钟`,
     energyChip: (energy) => `精力：${energy}`,
     statusChip: (status) => `状态：${status}`,
@@ -241,6 +294,11 @@ export const messages: Record<Language, MessageCatalog> = {
       skipped: "跳过",
       not_done: "未完成",
       rescheduled: "已重排",
+    },
+    taskPriorities: {
+      high: "高",
+      medium: "中",
+      low: "低",
     },
     energyLevels: {
       low: "低",
