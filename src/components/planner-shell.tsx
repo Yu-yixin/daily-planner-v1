@@ -2,10 +2,26 @@
 
 import { startTransition, useEffect, useState } from "react";
 
+import type { MessageCatalog } from "@/i18n/messages";
+import { useLanguage } from "@/i18n/useLanguage";
 import type { DayState, PlannerContractOutput, PlannerTask, TaskStatus } from "@/lib/schema";
 import { sortByTime } from "@/lib/utils";
 
 type Mode = "next" | "global";
+type StatusMessage =
+  | { kind: "loading" }
+  | { kind: "plannerLoaded" }
+  | { kind: "loadFailed" }
+  | { kind: "addAtLeastOneTask" }
+  | { kind: "createFailed" }
+  | { kind: "createdFreshDay" }
+  | { kind: "regenerateFailed" }
+  | { kind: "remainingTasksRescheduled" }
+  | { kind: "startFailed" }
+  | { kind: "currentTaskStarted" }
+  | { kind: "noCurrentTaskToUpdate" }
+  | { kind: "feedbackFailed" }
+  | { kind: "taskMarked"; status: TaskStatus };
 
 async function parseJson(response: Response): Promise<DayState | PlannerContractOutput> {
   const payload = (await response.json()) as DayState | PlannerContractOutput;
@@ -40,7 +56,49 @@ function pillClasses(active: boolean): string {
     : "rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-ink";
 }
 
+function formatTaskStatus(status: TaskStatus, t: MessageCatalog): string {
+  return t.taskStatuses[status];
+}
+
+function formatEnergyLevel(level: PlannerTask["energy_required"], t: MessageCatalog): string {
+  return t.energyLevels[level];
+}
+
+function getStatusMessage(statusMessage: StatusMessage, t: MessageCatalog): string {
+  switch (statusMessage.kind) {
+    case "loading":
+      return t.loadingPlannerState;
+    case "plannerLoaded":
+      return t.plannerLoaded;
+    case "loadFailed":
+      return t.failedLoadPlannerState;
+    case "addAtLeastOneTask":
+      return t.addAtLeastOneTask;
+    case "createFailed":
+      return t.failedCreatePlannerDay;
+    case "createdFreshDay":
+      return t.createdFreshDay;
+    case "regenerateFailed":
+      return t.failedRegenerateSchedule;
+    case "remainingTasksRescheduled":
+      return t.remainingTasksRescheduled;
+    case "startFailed":
+      return t.failedStartTask;
+    case "currentTaskStarted":
+      return t.currentTaskStarted;
+    case "noCurrentTaskToUpdate":
+      return t.noCurrentTaskToUpdate;
+    case "feedbackFailed":
+      return t.failedSubmitFeedback;
+    case "taskMarked":
+      return t.taskMarkedAs(formatTaskStatus(statusMessage.status, t));
+    default:
+      return t.loadingPlannerState;
+  }
+}
+
 export function PlannerShell(): React.ReactElement {
+  const { language, setLanguage, t } = useLanguage();
   const [day, setDay] = useState<DayState | null>(null);
   const [mode, setMode] = useState<Mode>("next");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -49,7 +107,7 @@ export function PlannerShell(): React.ReactElement {
   const [energy, setEnergy] = useState("3");
   const [anxiety, setAnxiety] = useState("2");
   const [note, setNote] = useState("");
-  const [statusMessage, setStatusMessage] = useState("Loading local planner state...");
+  const [statusMessage, setStatusMessage] = useState<StatusMessage>({ kind: "loading" });
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,15 +120,15 @@ export function PlannerShell(): React.ReactElement {
       const nextDay = await requestDay();
       setDay(nextDay);
       setSelectedTaskId((current) => current ?? nextDay.current_task_id ?? nextDay.tasks[0]?.id ?? null);
-      setStatusMessage("Planner state loaded from local JSON.");
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : "Failed to load local planner state.");
+      setStatusMessage({ kind: "plannerLoaded" });
+    } catch {
+      setStatusMessage({ kind: "loadFailed" });
     } finally {
       setBusyKey(null);
     }
   }
 
-  async function refreshFromResponse(response: Response, successMessage: string): Promise<void> {
+  async function refreshFromResponse(response: Response, successMessage: StatusMessage): Promise<void> {
     const payload = normalizeResult((await parseJson(response)) as DayState | PlannerContractOutput);
     startTransition(() => {
       setDay(payload);
@@ -81,7 +139,7 @@ export function PlannerShell(): React.ReactElement {
 
   async function createDay(): Promise<void> {
     if (!rawInput.trim()) {
-      setStatusMessage("Add at least one task before creating the day.");
+      setStatusMessage({ kind: "addAtLeastOneTask" });
       return;
     }
 
@@ -97,11 +155,11 @@ export function PlannerShell(): React.ReactElement {
       if (!response.ok) {
         throw new Error("Failed to create planner day.");
       }
-      await refreshFromResponse(response, "Created a fresh day from natural language input.");
+      await refreshFromResponse(response, { kind: "createdFreshDay" });
       setMode("next");
       setRawInput("");
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : "Failed to create planner day.");
+    } catch {
+      setStatusMessage({ kind: "createFailed" });
     } finally {
       setBusyKey(null);
     }
@@ -120,9 +178,9 @@ export function PlannerShell(): React.ReactElement {
       if (!response.ok) {
         throw new Error("Failed to regenerate schedule.");
       }
-      await refreshFromResponse(response, "Remaining tasks were rescheduled.");
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : "Failed to regenerate schedule.");
+      await refreshFromResponse(response, { kind: "remainingTasksRescheduled" });
+    } catch {
+      setStatusMessage({ kind: "regenerateFailed" });
     } finally {
       setBusyKey(null);
     }
@@ -144,9 +202,9 @@ export function PlannerShell(): React.ReactElement {
       if (!response.ok) {
         throw new Error("Failed to start task.");
       }
-      await refreshFromResponse(response, "Current task started.");
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : "Failed to start task.");
+      await refreshFromResponse(response, { kind: "currentTaskStarted" });
+    } catch {
+      setStatusMessage({ kind: "startFailed" });
     } finally {
       setBusyKey(null);
     }
@@ -154,7 +212,7 @@ export function PlannerShell(): React.ReactElement {
 
   async function submitFeedback(newStatus: TaskStatus): Promise<void> {
     if (!day?.current_task_id) {
-      setStatusMessage("There is no current task to update.");
+      setStatusMessage({ kind: "noCurrentTaskToUpdate" });
       return;
     }
 
@@ -180,11 +238,11 @@ export function PlannerShell(): React.ReactElement {
       if (!response.ok) {
         throw new Error("Failed to submit feedback.");
       }
-      await refreshFromResponse(response, `Task marked as ${newStatus}.`);
+      await refreshFromResponse(response, { kind: "taskMarked", status: newStatus });
       setActualMinutes("");
       setNote("");
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : "Failed to submit feedback.");
+    } catch {
+      setStatusMessage({ kind: "feedbackFailed" });
     } finally {
       setBusyKey(null);
     }
@@ -193,26 +251,41 @@ export function PlannerShell(): React.ReactElement {
   const tasks = sortByTime(day?.tasks ?? []);
   const currentTask = tasks.find((task) => task.id === day?.current_task_id) ?? tasks[0] ?? null;
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? currentTask ?? null;
+  const statusMessageText = getStatusMessage(statusMessage, t);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 lg:px-8">
       <section className="rounded-[32px] border border-white/70 bg-white/80 p-6 shadow-card backdrop-blur">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-3">
-            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-teal-700">Local-First Daily Planner</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-teal-700">{t.appEyebrow}</p>
             <div className="space-y-2">
-              <h1 className="font-display text-4xl text-ink md:text-5xl">What should I do next?</h1>
+              <h1 className="font-display text-4xl text-ink md:text-5xl">{t.heroTitle}</h1>
               <p className="max-w-2xl text-sm leading-6 text-slate-600">
-                One loop only: natural language tasks in, structured day plan out, feedback back into local JSON.
-                The planner uses a real OpenAI-compatible call only when <code>OPENAI_API_KEY</code> is present.
+                {t.heroDescription}
               </p>
             </div>
           </div>
 
-          <div className="grid gap-3 rounded-[28px] bg-slate-950 px-5 py-4 text-white sm:grid-cols-3">
-            <Metric label="Date" value={day?.date ?? "No day yet"} />
-            <Metric label="Current Energy" value={String(day?.current_user_state.energy ?? 3)} />
-            <Metric label="Open Tasks" value={String(tasks.filter((task) => task.status !== "done").length)} />
+          <div className="flex flex-col gap-3 self-start lg:items-end">
+            <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+              <span>{t.language}</span>
+              <select
+                aria-label={t.language}
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-ink outline-none transition focus:border-teal-500"
+                onChange={(event) => setLanguage(event.target.value as "en" | "zh")}
+                value={language}
+              >
+                <option value="en">{t.languageEnglish}</option>
+                <option value="zh">{t.languageChinese}</option>
+              </select>
+            </label>
+
+            <div className="grid gap-3 rounded-[28px] bg-slate-950 px-5 py-4 text-white sm:grid-cols-3">
+              <Metric label={t.date} value={day?.date ?? t.noDayYet} />
+              <Metric label={t.currentEnergy} value={String(day?.current_user_state.energy ?? 3)} />
+              <Metric label={t.openTasks} value={String(tasks.filter((task) => task.status !== "done").length)} />
+            </div>
           </div>
         </div>
       </section>
@@ -223,24 +296,24 @@ export function PlannerShell(): React.ReactElement {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap gap-3">
                 <button className={pillClasses(mode === "next")} onClick={() => setMode("next")} type="button">
-                  Next Task Mode
+                  {t.nextTaskMode}
                 </button>
                 <button className={pillClasses(mode === "global")} onClick={() => setMode("global")} type="button">
-                  Global Day Mode
+                  {t.globalDayMode}
                 </button>
               </div>
 
               <div className="flex flex-wrap gap-3">
                 <button className={actionClasses("muted")} onClick={() => void loadDay()} type="button">
-                  Reload JSON
+                  {t.reloadJson}
                 </button>
                 <button className={actionClasses("primary")} onClick={() => void regenerate()} type="button">
-                  Regenerate
+                  {t.regenerate}
                 </button>
               </div>
             </div>
 
-            <p className="mt-4 text-sm text-slate-600">{statusMessage}</p>
+            <p className="mt-4 text-sm text-slate-600">{statusMessageText}</p>
           </div>
 
           {mode === "next" ? (
@@ -251,6 +324,7 @@ export function PlannerShell(): React.ReactElement {
               anxiety={anxiety}
               energy={energy}
               note={note}
+              t={t}
               onActualMinutesChange={setActualMinutes}
               onAnxietyChange={setAnxiety}
               onEnergyChange={setEnergy}
@@ -261,6 +335,7 @@ export function PlannerShell(): React.ReactElement {
             />
           ) : (
             <GlobalDayPanel
+              t={t}
               tasks={tasks}
               selectedTaskId={selectedTaskId}
               onSelectTask={setSelectedTaskId}
@@ -272,10 +347,11 @@ export function PlannerShell(): React.ReactElement {
           <CreateDayPanel
             busy={busyKey === "create"}
             rawInput={rawInput}
+            t={t}
             onCreateDay={createDay}
             onRawInputChange={setRawInput}
           />
-          <TaskDetailPanel task={selectedTask} />
+          <TaskDetailPanel t={t} task={selectedTask} />
         </div>
       </section>
     </main>
@@ -294,32 +370,32 @@ function Metric({ label, value }: { label: string; value: string }): React.React
 function CreateDayPanel({
   busy,
   rawInput,
+  t,
   onCreateDay,
   onRawInputChange,
 }: {
   busy: boolean;
   rawInput: string;
+  t: MessageCatalog;
   onCreateDay: () => Promise<void>;
   onRawInputChange: (value: string) => void;
 }): React.ReactElement {
   return (
     <section className="rounded-[28px] border border-slate-200 bg-white/90 p-5 shadow-card">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">Add Tasks</p>
-        <h2 className="font-display text-3xl text-ink">Plan the day from natural language</h2>
-        <p className="text-sm leading-6 text-slate-600">
-          One task per line works best. Durations like <code>45m</code> or <code>2h</code> are parsed into estimates.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">{t.addTasks}</p>
+        <h2 className="font-display text-3xl text-ink">{t.createDayHeading}</h2>
+        <p className="text-sm leading-6 text-slate-600">{t.createDayDescription}</p>
       </div>
 
       <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="raw-input">
-        Today&apos;s tasks
+        {t.todaysTasks}
       </label>
       <textarea
         className="mt-2 min-h-52 w-full rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-4 text-sm leading-6 outline-none transition focus:border-teal-500 focus:bg-white"
         id="raw-input"
         onChange={(event) => onRawInputChange(event.target.value)}
-        placeholder={"Write planner schema 60m\nReply to investor emails 30m\nDebug event route 90m"}
+        placeholder={t.rawInputPlaceholder}
         value={rawInput}
       />
 
@@ -329,7 +405,7 @@ function CreateDayPanel({
         onClick={() => void onCreateDay()}
         type="button"
       >
-        {busy ? "Creating day..." : "Create Day"}
+        {busy ? t.creatingDay : t.createDay}
       </button>
     </section>
   );
@@ -342,6 +418,7 @@ function NextTaskPanel({
   anxiety,
   energy,
   note,
+  t,
   onActualMinutesChange,
   onAnxietyChange,
   onEnergyChange,
@@ -356,6 +433,7 @@ function NextTaskPanel({
   anxiety: string;
   energy: string;
   note: string;
+  t: MessageCatalog;
   onActualMinutesChange: (value: string) => void;
   onAnxietyChange: (value: string) => void;
   onEnergyChange: (value: string) => void;
@@ -367,7 +445,7 @@ function NextTaskPanel({
   if (!currentTask) {
     return (
       <section className="rounded-[28px] border border-dashed border-slate-300 bg-white/80 p-6 text-slate-600 shadow-card">
-        No scheduled task yet. Create a day from the panel on the right.
+        {t.noScheduledTaskYet}
       </section>
     );
   }
@@ -377,7 +455,7 @@ function NextTaskPanel({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-4">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">Current Focus</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">{t.currentFocus}</p>
             <button className="text-left" onClick={() => onSelectTask(currentTask.id)} type="button">
               <h2 className="font-display text-3xl text-ink">{currentTask.title}</h2>
             </button>
@@ -386,9 +464,9 @@ function NextTaskPanel({
 
           <div className="flex flex-wrap gap-3 text-sm text-slate-600">
             <MetaChip label={`${currentTask.planned_start ?? "--:--"} - ${currentTask.planned_end ?? "--:--"}`} />
-            <MetaChip label={`${currentTask.estimated_minutes} min estimate`} />
-            <MetaChip label={`Energy: ${currentTask.energy_required}`} />
-            <MetaChip label={`Status: ${currentTask.status}`} />
+            <MetaChip label={t.estimateChip(currentTask.estimated_minutes)} />
+            <MetaChip label={t.energyChip(formatEnergyLevel(currentTask.energy_required, t))} />
+            <MetaChip label={t.statusChip(formatTaskStatus(currentTask.status, t))} />
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -405,27 +483,27 @@ function NextTaskPanel({
           </div>
 
           <details className="max-w-2xl rounded-[20px] bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            <summary className="cursor-pointer font-semibold text-slate-800">Why the planner chose this</summary>
+            <summary className="cursor-pointer font-semibold text-slate-800">{t.whyPlannerChoseThis}</summary>
             <p className="mt-3 leading-6">{currentTask.ai_reason_hidden}</p>
           </details>
         </div>
 
         <div className="rounded-[24px] bg-slate-950 p-5 text-white">
-          <p className="text-sm text-slate-300">If you are starting fresh, switch the task into an active state first.</p>
+          <p className="text-sm text-slate-300">{t.startFreshHint}</p>
           <button
             className="mt-4 w-full rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-950"
             disabled={busyKey === `start:${currentTask.id}`}
             onClick={() => void onStartTask(currentTask.id)}
             type="button"
           >
-            {busyKey === `start:${currentTask.id}` ? "Starting..." : "Start Focus"}
+            {busyKey === `start:${currentTask.id}` ? t.starting : t.startFocus}
           </button>
         </div>
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <label className="text-sm font-medium text-slate-700">
-          Actual minutes
+          {t.actualMinutes}
           <input
             className="mt-2 w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2"
             onChange={(event) => onActualMinutesChange(event.target.value)}
@@ -435,7 +513,7 @@ function NextTaskPanel({
           />
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Energy (1-5)
+          {t.energyScale}
           <select
             className="mt-2 w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2"
             onChange={(event) => onEnergyChange(event.target.value)}
@@ -449,7 +527,7 @@ function NextTaskPanel({
           </select>
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Anxiety (1-5)
+          {t.anxietyScale}
           <select
             className="mt-2 w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2"
             onChange={(event) => onAnxietyChange(event.target.value)}
@@ -465,27 +543,27 @@ function NextTaskPanel({
       </div>
 
       <label className="mt-4 block text-sm font-medium text-slate-700">
-        Feedback note
+        {t.feedbackNote}
         <textarea
           className="mt-2 min-h-28 w-full rounded-[20px] border border-slate-200 bg-slate-50 px-3 py-3"
           onChange={(event) => onNoteChange(event.target.value)}
-          placeholder="What happened?"
+          placeholder={t.feedbackNotePlaceholder}
           value={note}
         />
       </label>
 
       <div className="mt-5 flex flex-wrap gap-3">
         <button className={actionClasses("primary")} onClick={() => void onSubmitFeedback("done")} type="button">
-          {busyKey === "feedback:done" ? "Saving..." : "Done"}
+          {busyKey === "feedback:done" ? t.saving : t.taskStatuses.done}
         </button>
         <button className={actionClasses("warning")} onClick={() => void onSubmitFeedback("blocked")} type="button">
-          {busyKey === "feedback:blocked" ? "Saving..." : "Blocked"}
+          {busyKey === "feedback:blocked" ? t.saving : t.taskStatuses.blocked}
         </button>
         <button className={actionClasses("danger")} onClick={() => void onSubmitFeedback("not_done")} type="button">
-          {busyKey === "feedback:not_done" ? "Saving..." : "Not Done"}
+          {busyKey === "feedback:not_done" ? t.saving : t.taskStatuses.not_done}
         </button>
         <button className={actionClasses("muted")} onClick={() => void onSubmitFeedback("skipped")} type="button">
-          {busyKey === "feedback:skipped" ? "Saving..." : "Skipped"}
+          {busyKey === "feedback:skipped" ? t.saving : t.taskStatuses.skipped}
         </button>
       </div>
     </section>
@@ -497,10 +575,12 @@ function MetaChip({ label }: { label: string }): React.ReactElement {
 }
 
 function GlobalDayPanel({
+  t,
   tasks,
   selectedTaskId,
   onSelectTask,
 }: {
+  t: MessageCatalog;
   tasks: PlannerTask[];
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
@@ -508,8 +588,8 @@ function GlobalDayPanel({
   return (
     <section className="rounded-[28px] border border-slate-200 bg-white/90 p-6 shadow-card">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">Global Day</p>
-        <h2 className="font-display text-3xl text-ink">Full planned schedule</h2>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">{t.globalDay}</p>
+        <h2 className="font-display text-3xl text-ink">{t.fullPlannedSchedule}</h2>
       </div>
 
       <div className="mt-5 space-y-4">
@@ -540,8 +620,8 @@ function GlobalDayPanel({
               </div>
 
               <div className="flex flex-wrap gap-2 text-sm text-slate-600">
-                <MetaChip label={task.status} />
-                <MetaChip label={task.energy_required} />
+                <MetaChip label={formatTaskStatus(task.status, t)} />
+                <MetaChip label={formatEnergyLevel(task.energy_required, t)} />
               </div>
             </div>
           </button>
@@ -551,11 +631,11 @@ function GlobalDayPanel({
   );
 }
 
-function TaskDetailPanel({ task }: { task: PlannerTask | null }): React.ReactElement {
+function TaskDetailPanel({ t, task }: { t: MessageCatalog; task: PlannerTask | null }): React.ReactElement {
   if (!task) {
     return (
       <section className="rounded-[28px] border border-dashed border-slate-300 bg-white/80 p-5 text-slate-600 shadow-card">
-        Select a task to inspect its detail view.
+        {t.selectTaskToInspect}
       </section>
     );
   }
@@ -563,18 +643,18 @@ function TaskDetailPanel({ task }: { task: PlannerTask | null }): React.ReactEle
   return (
     <section className="rounded-[28px] border border-slate-200 bg-white/90 p-5 shadow-card">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">Task Detail</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">{t.taskDetail}</p>
         <h2 className="font-display text-3xl text-ink">{task.title}</h2>
         <p className="text-sm leading-6 text-slate-600">{task.description}</p>
       </div>
 
       <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-        <DetailRow label="Status" value={task.status} />
-        <DetailRow label="Energy Required" value={task.energy_required} />
-        <DetailRow label="Planned Start" value={task.planned_start ?? "--:--"} />
-        <DetailRow label="Planned End" value={task.planned_end ?? "--:--"} />
-        <DetailRow label="Estimated Minutes" value={String(task.estimated_minutes)} />
-        <DetailRow label="Actual Minutes" value={task.actual_minutes ? String(task.actual_minutes) : "None yet"} />
+        <DetailRow label={t.status} value={formatTaskStatus(task.status, t)} />
+        <DetailRow label={t.energyRequired} value={formatEnergyLevel(task.energy_required, t)} />
+        <DetailRow label={t.plannedStart} value={task.planned_start ?? "--:--"} />
+        <DetailRow label={t.plannedEnd} value={task.planned_end ?? "--:--"} />
+        <DetailRow label={t.estimatedMinutes} value={String(task.estimated_minutes)} />
+        <DetailRow label={t.actualMinutesDetail} value={task.actual_minutes ? String(task.actual_minutes) : t.noneYet} />
       </dl>
 
       <div className="mt-5 flex flex-wrap gap-2">
@@ -586,23 +666,27 @@ function TaskDetailPanel({ task }: { task: PlannerTask | null }): React.ReactEle
       </div>
 
       <details className="mt-5 rounded-[20px] bg-slate-50 px-4 py-3 text-sm text-slate-600">
-        <summary className="cursor-pointer font-semibold text-slate-800">Hidden AI reason</summary>
+        <summary className="cursor-pointer font-semibold text-slate-800">{t.hiddenAiReason}</summary>
         <p className="mt-3 leading-6">{task.ai_reason_hidden}</p>
       </details>
 
       <div className="mt-5">
-        <p className="text-sm font-semibold text-slate-800">Feedback history</p>
+        <p className="text-sm font-semibold text-slate-800">{t.feedbackHistory}</p>
         {task.feedback_history.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">No feedback submitted yet.</p>
+          <p className="mt-2 text-sm text-slate-600">{t.noFeedbackSubmitted}</p>
         ) : (
           <div className="mt-3 space-y-3">
             {task.feedback_history.map((entry) => (
               <div className="rounded-[20px] bg-slate-50 px-4 py-3" key={`${entry.created_at}-${entry.new_status}`}>
                 <p className="text-sm font-semibold text-slate-800">
-                  {entry.new_status} at {entry.created_at}
+                  {t.feedbackEntryTitle(formatTaskStatus(entry.new_status, t), entry.created_at)}
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
-                  actual={entry.actual_minutes ?? "-"}m, energy={entry.energy ?? "-"}, anxiety={entry.anxiety ?? "-"}
+                  {t.feedbackEntrySummary(
+                    String(entry.actual_minutes ?? "-"),
+                    String(entry.energy ?? "-"),
+                    String(entry.anxiety ?? "-"),
+                  )}
                 </p>
                 {entry.note ? <p className="mt-2 text-sm text-slate-600">{entry.note}</p> : null}
               </div>

@@ -51,6 +51,8 @@ const sampleDay: DayState = {
 
 describe("PlannerShell", () => {
   beforeEach(() => {
+    window.localStorage.clear();
+
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -101,34 +103,67 @@ describe("PlannerShell", () => {
   });
 
   afterEach(() => {
+    window.localStorage.clear();
     vi.unstubAllGlobals();
   });
 
-  it("renders next task mode", async () => {
+  it("defaults to English and shows the language selector", async () => {
     render(<PlannerShell />);
 
     await screen.findByText("Current Focus");
+    expect(screen.getByRole("heading", { name: "What should I do next?" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en");
     expect(screen.getByText("Current Focus")).toBeInTheDocument();
   });
 
-  it("toggles to global day mode", async () => {
+  it("switches key UI labels to Chinese", async () => {
     render(<PlannerShell />);
 
     await screen.findByText("Current Focus");
-    fireEvent.click(screen.getByRole("button", { name: "Global Day Mode" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "zh" } });
 
-    expect(screen.getByText("Full planned schedule")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "我接下来该做什么？" })).toBeInTheDocument();
+    expect(screen.getByText("当前重点")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "全天模式" })).toBeInTheDocument();
   });
 
-  it("shows task detail from the global day view", async () => {
+  it("switches back to English after selecting Chinese", async () => {
     render(<PlannerShell />);
 
     await screen.findByText("Current Focus");
-    fireEvent.click(screen.getByRole("button", { name: "Global Day Mode" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "zh" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "语言" }), { target: { value: "en" } });
+
+    expect(screen.getByRole("heading", { name: "What should I do next?" })).toBeInTheDocument();
+    expect(screen.getByText("Current Focus")).toBeInTheDocument();
+  });
+
+  it("persists the language after remount", async () => {
+    const { unmount } = render(<PlannerShell />);
+
+    await screen.findByText("Current Focus");
+    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "zh" } });
+
+    expect(window.localStorage.getItem("daily-planner-v1.language")).toBe("zh");
+
+    unmount();
+    render(<PlannerShell />);
+
+    await screen.findByText("当前重点");
+    expect(screen.getByRole("combobox", { name: "语言" })).toHaveValue("zh");
+  });
+
+  it("keeps task content unchanged when the language changes", async () => {
+    render(<PlannerShell />);
+
+    await screen.findByText("Current Focus");
+    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "zh" } });
+    fireEvent.click(screen.getByRole("button", { name: "全天模式" }));
     fireEvent.click(screen.getAllByRole("button", { name: /Write planner schema/i })[0]);
 
-    expect(screen.getByText("Task Detail")).toBeInTheDocument();
+    expect(screen.getByText("任务详情")).toBeInTheDocument();
     expect(screen.getAllByText("Write planner schema")[0]).toBeInTheDocument();
+    expect(screen.queryByText("编写 planner schema")).not.toBeInTheDocument();
   });
 
   it("submits feedback to the event API", async () => {

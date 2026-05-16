@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Daily Planner V1",
+  title: "Daily Planner",
   description: "Local-first daily planner with JSON state and a ChatGPT-compatible runtime planner.",
 };
 
