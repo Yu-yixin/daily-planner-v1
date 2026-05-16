@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 
-import { buildDeepSeekErrorReply, requestDeepSeekPlan } from "@/lib/ai/deepseek";
+import { requestDeepSeekPlan, type PlannerRuntimeMetadata } from "@/lib/ai/deepseek";
 import { appStateToPlannerState, plannerStateToAppState } from "@/lib/planner-state/adapters";
 import { readPlannerState, writePlannerState } from "@/lib/planner-state/store";
 import { applyDeepSeekUpdates } from "@/lib/scheduler/apply-updates";
@@ -39,21 +39,6 @@ function buildValidationReply(issues: Array<{ message: string }>): DeepSeekRespo
   };
 }
 
-function buildMockFallbackReply(): DeepSeekResponse {
-  return {
-    assistant_message: "DeepSeek is not configured, so I kept your state unchanged and stayed on the local fallback path.",
-    needs_user_reply: true,
-    questions: ["What task or schedule change should I apply?"],
-    task_updates: [],
-    schedule_updates: [],
-    rest_suggestion: {
-      should_insert: false,
-      reason: "Local fallback does not apply schedule changes automatically.",
-      suggested_minutes: null,
-    },
-  };
-}
-
 function withUpdatedUserState(state: AppState, now: Date): AppState {
   return {
     ...state,
@@ -77,19 +62,36 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       conversation: [...baseState.conversation, userEntry],
     };
 
-    let modelReply: DeepSeekResponse;
-    try {
-      modelReply = await requestDeepSeekPlan({
-        state: stateWithUser,
-        userMessage: body.message,
-        now: now.toISOString(),
-      });
-    } catch (error) {
-      modelReply =
-        error instanceof Error && error.message.includes("DEEPSEEK_API_KEY")
-          ? buildMockFallbackReply()
-          : buildDeepSeekErrorReply("missing-content");
+    const runtimeResult = await requestDeepSeekPlan({
+      state: stateWithUser,
+      userMessage: body.message,
+      now: now.toISOString(),
+    });
+
+    if (!runtimeResult.ok) {
+      const message =
+        runtimeResult.runtime.runtime_mode === "mock"
+          ? "DeepSeek is not configured, so I kept your state unchanged and stayed on the explicit mock path."
+          : "DeepSeek failed before a valid planner update was produced, so your state was left unchanged.";
+
+      const status = runtimeResult.runtime.runtime_mode === "mock" ? 200 : 502;
+
+      return NextResponse.json(
+        {
+          assistant_message: message,
+          needs_user_reply: true,
+          questions: runtimeResult.response.questions,
+          rest_suggestion: runtimeResult.response.rest_suggestion,
+          runtime: runtimeResult.runtime,
+          state: baseState,
+          error: runtimeResult.runtime.error,
+        },
+        { status },
+      );
     }
+
+    const modelReply = runtimeResult.response;
+    const runtime = runtimeResult.runtime;
 
     const applied = applyDeepSeekUpdates({
       tasks: baseState.tasks,
@@ -97,10 +99,36 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       response: modelReply,
     });
 
-    const safeReply = applied.ok ? modelReply : buildValidationReply(applied.issues);
+    if (!applied.ok) {
+      const runtime: PlannerRuntimeMetadata = {
+        ...runtimeResult.runtime,
+        runtime_mode: "error",
+        used_mock: false,
+        error: "contract_invalid",
+      };
+
+      return NextResponse.json(
+        {
+          assistant_message: buildValidationReply(applied.issues).assistant_message,
+          needs_user_reply: true,
+          questions: ["What should I adjust instead?"],
+          rest_suggestion: {
+            should_insert: false,
+            reason: "The proposed updates failed validation.",
+            suggested_minutes: null,
+          },
+          runtime,
+          state: baseState,
+          error: "contract_invalid",
+        },
+        { status: 422 },
+      );
+    }
+
+    const safeReply: DeepSeekResponse = modelReply;
     const nextState: AppState = {
-      tasks: applied.ok ? applied.tasks : baseState.tasks,
-      schedule: applied.ok ? applied.schedule : baseState.schedule,
+      tasks: applied.tasks,
+      schedule: applied.schedule,
       conversation: [
         ...stateWithUser.conversation,
         buildConversationEntry("assistant", safeReply.assistant_message, new Date().toISOString()),
@@ -119,7 +147,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ...nextPlannerState.planner_metadata,
       last_updated: stateWithUser.user_state.last_updated,
       updated_at: stateWithUser.user_state.last_updated,
-      last_runtime: process.env.DEEPSEEK_API_KEY ? "deepseek" : "mock",
+      last_runtime: runtime.runtime_mode === "real" ? "deepseek" : "mock",
     };
 
     await writePlannerState(nextPlannerState);
@@ -129,7 +157,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       needs_user_reply: safeReply.needs_user_reply,
       questions: safeReply.questions,
       rest_suggestion: safeReply.rest_suggestion,
+      runtime,
       state: nextState,
+      error: null,
     });
   } catch (error) {
     if (error instanceof ZodError) {

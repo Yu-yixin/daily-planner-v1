@@ -13,18 +13,6 @@ import { writeAppState } from "@/lib/state/store";
 const requestDeepSeekPlanMock = vi.fn();
 
 vi.mock("@/lib/ai/deepseek", () => ({
-  buildDeepSeekErrorReply: (reason: "invalid-json" | "invalid-contract" | "missing-content") => ({
-    assistant_message: `fallback:${reason}`,
-    needs_user_reply: true,
-    questions: ["What task or schedule change should I apply?"],
-    task_updates: [],
-    schedule_updates: [],
-    rest_suggestion: {
-      should_insert: false,
-      reason: "fallback",
-      suggested_minutes: null,
-    },
-  }),
   requestDeepSeekPlan: (...args: unknown[]) => requestDeepSeekPlanMock(...args),
 }));
 
@@ -71,15 +59,24 @@ describe("POST /api/chat", () => {
 
   it("persists a clarification reply without mutating tasks or schedule", async () => {
     requestDeepSeekPlanMock.mockResolvedValue({
-      assistant_message: "What should get the first two-hour focus block?",
-      needs_user_reply: true,
-      questions: ["What should get the first two-hour focus block?"],
-      task_updates: [],
-      schedule_updates: [],
-      rest_suggestion: {
-        should_insert: false,
-        reason: "",
-        suggested_minutes: null,
+      ok: true,
+      response: {
+        assistant_message: "What should get the first two-hour focus block?",
+        needs_user_reply: true,
+        questions: ["What should get the first two-hour focus block?"],
+        task_updates: [],
+        schedule_updates: [],
+        rest_suggestion: {
+          should_insert: false,
+          reason: "",
+          suggested_minutes: null,
+        },
+      },
+      runtime: {
+        runtime_mode: "real",
+        model: "deepseek-chat",
+        used_mock: false,
+        error: null,
       },
     });
 
@@ -99,6 +96,7 @@ describe("POST /api/chat", () => {
     expect(response.status).toBe(200);
     expect(payload.needs_user_reply).toBe(true);
     expect(payload.questions).toEqual(["What should get the first two-hour focus block?"]);
+    expect(payload.runtime.runtime_mode).toBe("real");
     expect(payload.state.tasks).toEqual([]);
     expect(payload.state.schedule).toEqual([]);
     expect(payload.state.conversation).toHaveLength(2);
@@ -106,32 +104,41 @@ describe("POST /api/chat", () => {
 
   it("rejects invalid proposed patches and keeps persisted state safe", async () => {
     requestDeepSeekPlanMock.mockResolvedValue({
-      assistant_message: "I created a schedule block.",
-      needs_user_reply: false,
-      questions: [],
-      task_updates: [],
-      schedule_updates: [
-        {
-          operation: "create",
-          item: {
-            id: "slot-1",
-            title: "Invalid block",
-            start: "09:00",
-            end: "10:00",
-            flexible: true,
-            earliest_start: "09:00",
-            latest_end: "10:00",
-            lock_level: "soft",
-            type: "deep_work",
-            status: "pending",
-            source_task_id: "missing-task",
+      ok: true,
+      response: {
+        assistant_message: "I created a schedule block.",
+        needs_user_reply: false,
+        questions: [],
+        task_updates: [],
+        schedule_updates: [
+          {
+            operation: "create",
+            item: {
+              id: "slot-1",
+              title: "Invalid block",
+              start: "09:00",
+              end: "10:00",
+              flexible: true,
+              earliest_start: "09:00",
+              latest_end: "10:00",
+              lock_level: "soft",
+              type: "deep_work",
+              status: "pending",
+              source_task_id: "missing-task",
+            },
           },
+        ],
+        rest_suggestion: {
+          should_insert: false,
+          reason: "",
+          suggested_minutes: null,
         },
-      ],
-      rest_suggestion: {
-        should_insert: false,
-        reason: "",
-        suggested_minutes: null,
+      },
+      runtime: {
+        runtime_mode: "real",
+        model: "deepseek-chat",
+        used_mock: false,
+        error: null,
       },
     });
 
@@ -148,9 +155,56 @@ describe("POST /api/chat", () => {
     const response = await POST(request);
     const payload = await response.json();
 
-    expect(response.status).toBe(200);
-    expect(payload.needs_user_reply).toBe(true);
+    expect(response.status).toBe(422);
+    expect(payload.runtime.runtime_mode).toBe("error");
     expect(payload.assistant_message).toContain("left your state unchanged");
+    expect(payload.state.tasks).toEqual([]);
+    expect(payload.state.schedule).toEqual([]);
+  });
+
+  it("returns explicit error mode and does not persist state when the real runtime fails", async () => {
+    requestDeepSeekPlanMock.mockResolvedValue({
+      ok: false,
+      response: {
+        assistant_message: "fallback:invalid-json",
+        needs_user_reply: true,
+        questions: ["What task or schedule change should I apply?"],
+        task_updates: [],
+        schedule_updates: [],
+        rest_suggestion: {
+          should_insert: false,
+          reason: "fallback",
+          suggested_minutes: null,
+        },
+      },
+      runtime: {
+        runtime_mode: "error",
+        model: "deepseek-chat",
+        used_mock: false,
+        error: "invalid_json",
+      },
+    });
+
+    const request = new NextRequest("http://localhost/api/chat", {
+      method: "POST",
+      body: JSON.stringify({
+        message: "Please plan this with the real API.",
+      }),
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+
+    const response = await POST(request);
+    const payload = await response.json();
+
+    expect(response.status).toBe(502);
+    expect(payload.runtime).toEqual({
+      runtime_mode: "error",
+      model: "deepseek-chat",
+      used_mock: false,
+      error: "invalid_json",
+    });
     expect(payload.state.tasks).toEqual([]);
     expect(payload.state.schedule).toEqual([]);
   });

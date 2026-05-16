@@ -107,11 +107,118 @@ describe("DeepSeek AI contract", () => {
       { fetch: fetchMock },
     );
 
-    expect(result.assistant_message).toContain("app work block");
-    expect(result.needs_user_reply).toBe(false);
-    expect(result.task_updates).toHaveLength(1);
-    expect(result.schedule_updates[0]?.item.start).toBe("14:00");
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("Expected real DeepSeek result.");
+    }
+
+    expect(result.response.assistant_message).toContain("app work block");
+    expect(result.response.needs_user_reply).toBe(false);
+    expect(result.response.task_updates).toHaveLength(1);
+    expect(result.response.schedule_updates[0]?.item.start).toBe("14:00");
+    expect(result.runtime).toEqual({
+      runtime_mode: "real",
+      model: "deepseek-chat",
+      used_mock: false,
+      error: null,
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns explicit mock mode when the API key is missing", async () => {
+    delete process.env.DEEPSEEK_API_KEY;
+
+    const result = await requestDeepSeekPlan({
+      state: baseState,
+      userMessage: "Please help plan my day.",
+      now: "2026-05-16T10:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("Expected missing-key failure.");
+    }
+
+    expect(result.runtime).toEqual({
+      runtime_mode: "mock",
+      model: "deepseek-chat",
+      used_mock: true,
+      error: "missing_api_key",
+    });
+  });
+
+  it("returns explicit timeout mode when the API request aborts", async () => {
+    process.env.DEEPSEEK_API_KEY = "test-key";
+    const timeoutError = new Error("Timed out");
+    timeoutError.name = "AbortError";
+
+    const result = await requestDeepSeekPlan(
+      {
+        state: baseState,
+        userMessage: "Please help plan my day.",
+        now: "2026-05-16T10:00:00.000Z",
+      },
+      {
+        fetch: vi.fn(async () => {
+          throw timeoutError;
+        }),
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("Expected timeout failure.");
+    }
+
+    expect(result.runtime).toEqual({
+      runtime_mode: "error",
+      model: "deepseek-chat",
+      used_mock: false,
+      error: "timeout",
+    });
+  });
+
+  it("returns explicit contract_invalid mode when the JSON shape is wrong", async () => {
+    process.env.DEEPSEEK_API_KEY = "test-key";
+
+    const result = await requestDeepSeekPlan(
+      {
+        state: baseState,
+        userMessage: "Please help plan my day.",
+        now: "2026-05-16T10:00:00.000Z",
+      },
+      {
+        fetch: vi.fn(async () =>
+          new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      assistant_message: "Bad contract",
+                      needs_user_reply: false,
+                    }),
+                  },
+                },
+              ],
+            }),
+            { status: 200 },
+          ),
+        ),
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("Expected contract-invalid failure.");
+    }
+
+    expect(result.runtime).toEqual({
+      runtime_mode: "error",
+      model: "deepseek-chat",
+      used_mock: false,
+      error: "contract_invalid",
+    });
   });
 
   it("falls back safely when the model returns invalid JSON", () => {
