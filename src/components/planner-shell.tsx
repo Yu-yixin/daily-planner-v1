@@ -6,12 +6,25 @@ import { ChatPanel } from "@/components/chat-panel";
 import { TodaySchedule } from "@/components/today-schedule";
 import type { AppState, RestSuggestion } from "@/lib/state/schema";
 
+const FINALIZE_MESSAGE = "好了，可以去计划了";
+
+type PlannerRuntime = {
+  runtime_mode: "real" | "mock" | "error";
+  model: string;
+  used_mock: boolean;
+  error: string | null;
+};
+
 type ChatResponse = {
-  assistant_message: string;
-  needs_user_reply: boolean;
-  questions: string[];
-  rest_suggestion: RestSuggestion;
-  state: AppState;
+  assistant_message?: string;
+  error?: string | null;
+  mode?: string;
+  needs_user_reply?: boolean;
+  questions?: string[];
+  rest_suggestion?: RestSuggestion | null;
+  runtime?: PlannerRuntime | null;
+  state?: AppState;
+  tasks_created?: number;
 };
 
 type DragResponse = {
@@ -22,12 +35,82 @@ type PlannerShellProps = {
   initialState: AppState;
 };
 
+function buildRuntimeErrorPayload(reason: string): ChatResponse {
+  return {
+    error: reason,
+    runtime: {
+      runtime_mode: "error",
+      model: "unknown",
+      used_mock: false,
+      error: reason,
+    },
+  };
+}
+
+async function parseChatResponse(response: Response): Promise<ChatResponse> {
+  const raw = await response.text();
+
+  if (!raw.trim()) {
+    return buildRuntimeErrorPayload(response.ok ? "empty_response" : "empty_error_response");
+  }
+
+  try {
+    return JSON.parse(raw) as ChatResponse;
+  } catch {
+    return buildRuntimeErrorPayload(response.ok ? "invalid_json_response" : "invalid_json_error");
+  }
+}
+
+function inferResponseMode(payload: ChatResponse): "clarify" | "planned" | null {
+  if (payload.mode === "clarify" || payload.mode === "planned") {
+    return payload.mode;
+  }
+
+  if (payload.needs_user_reply === true) {
+    return "clarify";
+  }
+
+  if (payload.needs_user_reply === false) {
+    return "planned";
+  }
+
+  return null;
+}
+
+function buildStatusMessage(payload: ChatResponse): string {
+  if (payload.runtime?.runtime_mode === "mock") {
+    return payload.assistant_message?.trim() || "Mock planner is active, so you can keep iterating before switching to the real runtime.";
+  }
+
+  if (payload.runtime?.runtime_mode === "error") {
+    return payload.assistant_message?.trim() || "The planner rejected that response and kept your saved state unchanged.";
+  }
+
+  if (payload.assistant_message?.trim()) {
+    return payload.assistant_message;
+  }
+
+  const mode = inferResponseMode(payload);
+
+  if (mode === "planned") {
+    return "Planning complete and your schedule was refreshed.";
+  }
+
+  if (mode === "clarify") {
+    return "Answer the follow-up questions so the planner can finish shaping your day.";
+  }
+
+  return "The planner replied without a usable status message.";
+}
+
 export function PlannerShell({ initialState }: PlannerShellProps): React.ReactElement {
   const [state, setState] = useState(initialState);
   const [message, setMessage] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [latestQuestions, setLatestQuestions] = useState<string[]>([]);
   const [latestRestSuggestion, setLatestRestSuggestion] = useState<RestSuggestion | null>(null);
+  const [latestRuntime, setLatestRuntime] = useState<PlannerRuntime | null>(null);
+  const [latestMode, setLatestMode] = useState<"clarify" | "planned" | null>(null);
   const [statusMessage, setStatusMessage] = useState("Chat with DeepSeek to shape today's plan.");
 
   async function sendMessage(): Promise<void> {
@@ -46,20 +129,37 @@ export function PlannerShell({ initialState }: PlannerShellProps): React.ReactEl
         body: JSON.stringify({ message: trimmed }),
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to send chat message.");
-      }
+      const payload = await parseChatResponse(response);
+      const nextMode = inferResponseMode(payload);
 
-      const payload = (await response.json()) as ChatResponse;
       startTransition(() => {
-        setState(payload.state);
-        setLatestQuestions(payload.questions);
-        setLatestRestSuggestion(payload.rest_suggestion);
-        setStatusMessage(payload.assistant_message);
-        setMessage("");
+        if (payload.state) {
+          setState(payload.state);
+        }
+        setLatestQuestions(payload.questions ?? []);
+        setLatestRestSuggestion(payload.rest_suggestion ?? null);
+        setLatestRuntime(payload.runtime ?? null);
+        setLatestMode(nextMode);
+        setStatusMessage(buildStatusMessage(payload));
+        if (response.ok) {
+          setMessage("");
+        }
       });
+
+      if (!response.ok) {
+        return;
+      }
     } catch {
-      setStatusMessage("The chat request failed, so your state was left unchanged.");
+      startTransition(() => {
+        setLatestMode(null);
+        setLatestRuntime({
+          runtime_mode: "error",
+          model: "unknown",
+          used_mock: false,
+          error: "network_error",
+        });
+        setStatusMessage("The chat request failed before a safe planner response came back, so your state was left unchanged.");
+      });
     } finally {
       setBusyKey(null);
     }
@@ -123,6 +223,9 @@ export function PlannerShell({ initialState }: PlannerShellProps): React.ReactEl
         />
         <ChatPanel
           conversation={state.conversation}
+          finalizePhrase={FINALIZE_MESSAGE}
+          interactionMode={latestMode}
+          runtime={latestRuntime}
           latestQuestions={latestQuestions}
           latestRestSuggestion={latestRestSuggestion}
           message={message}
