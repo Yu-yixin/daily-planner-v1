@@ -84,4 +84,42 @@ describe("current-time scheduler", () => {
 
     expect(() => planCurrentTask([], now)).toThrow("At least one structured task is required.");
   });
+
+  it("pulls the queue earlier to keep legacy planning inside a single day", () => {
+    const now = new Date("2026-05-16T23:30:00+01:00");
+    const scheduled = scheduleStructuredTasks(
+      [
+        {
+          id: "task-night-1",
+          title: "Late task one",
+          duration_min: 60,
+          priority: "high",
+          description: "First late task.",
+          source_order: 0,
+        },
+        {
+          id: "task-night-2",
+          title: "Late task two",
+          duration_min: 30,
+          priority: "medium",
+          description: "Second late task.",
+          source_order: 1,
+        },
+      ],
+      now,
+    );
+
+    expect(scheduled).toMatchObject([
+      {
+        id: "task-night-1",
+        start_at: "2026-05-16T22:29:00+01:00",
+        end_at: "2026-05-16T23:29:00+01:00",
+      },
+      {
+        id: "task-night-2",
+        start_at: "2026-05-16T23:29:00+01:00",
+        end_at: "2026-05-16T23:59:00+01:00",
+      },
+    ]);
+  });
 });

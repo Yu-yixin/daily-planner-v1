@@ -13,6 +13,16 @@ const priorityWeight: Record<StructuredTask["priority"], number> = {
   low: 2,
 };
 
+function resolveSchedulingStartMinutes(now: Date, tasks: StructuredTask[]): number {
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const totalMinutes = tasks.reduce((sum, task) => sum + task.duration_min, 0);
+  const latestSameDayStart = Math.max(0, 23 * 60 + 59 - totalMinutes);
+
+  // Keep the exact current time when the queue fits today. Otherwise pull the
+  // queue earlier so the legacy conversational planner still stays single-day.
+  return Math.min(nowMinutes, latestSameDayStart);
+}
+
 function toIsoAtMinute(base: Date, totalMinutes: number): string {
   const next = new Date(base);
   next.setHours(0, totalMinutes, 0, 0);
@@ -55,7 +65,7 @@ export function scheduleStructuredTasks(tasks: StructuredTask[], now: Date): Sch
     })
     .map(({ task }) => task);
 
-  let cursor = now.getHours() * 60 + now.getMinutes();
+  let cursor = resolveSchedulingStartMinutes(now, ordered);
 
   return ordered.map((task) => {
     const start = cursor;
