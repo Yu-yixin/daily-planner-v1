@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "planner": "npm run build && next start --hostname 0.0.0.0 --port 3000",
+    "planner:dev": "next dev --hostname 0.0.0.0 --port 3000",
     "lint": "eslint .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
