@@ -1,6 +1,6 @@
 import type { ChatRequest, ChatResponse } from "@/lib/conversational/schema";
 import { buildClarifyResponse, buildStructuredTasks } from "@/lib/conversational/mock";
-import { askClarifyingQuestion, extractStructuredTasks } from "@/lib/conversational/openai";
+import { askClarifyingQuestion, extractStructuredTasks, hasDeepSeekApiKey } from "@/lib/conversational/deepseek";
 import { finishPlanningPhrase } from "@/lib/conversational/schema";
 
 export function isFinishPlanningMessage(message: string): boolean {
@@ -13,9 +13,10 @@ function lastUserMessage(request: ChatRequest): string {
 
 export async function runConversationalPlanner(request: ChatRequest): Promise<ChatResponse> {
   const finalize = isFinishPlanningMessage(lastUserMessage(request));
+  const useDeepSeek = hasDeepSeekApiKey();
 
   if (finalize) {
-    if (process.env.OPENAI_API_KEY) {
+    if (useDeepSeek) {
       try {
         const tasks = await extractStructuredTasks(request.messages, request.rawTaskInput);
         return {
@@ -33,7 +34,7 @@ export async function runConversationalPlanner(request: ChatRequest): Promise<Ch
     };
   }
 
-  if (process.env.OPENAI_API_KEY) {
+  if (useDeepSeek) {
     try {
       const assistantMessage = await askClarifyingQuestion(request.messages, request.rawTaskInput);
       return {
