@@ -30,7 +30,7 @@ describe("planner frontend integration", () => {
     render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
     await user.type(screen.getByLabelText("Title"), "Review linear algebra");
-    await user.type(screen.getByLabelText("Deadline"), "2026-05-17T14:00");
+    await user.type(screen.getByLabelText("Deadline"), "2026-05-17T23:00");
     await user.clear(screen.getByLabelText("Duration (minutes)"));
     await user.type(screen.getByLabelText("Duration (minutes)"), "45");
     await user.click(screen.getByRole("button", { name: "Create task" }));
@@ -40,7 +40,7 @@ describe("planner frontend integration", () => {
     await user.click(screen.getByRole("button", { name: "Save daily state" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Queue 1")).toBeInTheDocument();
+      expect(screen.getByText((_, node) => node?.textContent === "Queue 1")).toBeInTheDocument();
     });
 
     expect(screen.queryByText("Rejected by hard constraints before ranking.")).not.toBeInTheDocument();

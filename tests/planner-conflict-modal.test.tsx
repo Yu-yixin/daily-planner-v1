@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConflictResolutionModal } from "@/components/conflict-resolution-modal";
+import { messages } from "@/i18n/messages";
 import { buildConflictState } from "./helpers/planner-fixtures";
 
 describe("ConflictResolutionModal", () => {
@@ -22,6 +23,7 @@ describe("ConflictResolutionModal", () => {
         onClose={vi.fn()}
         onSubmit={onSubmit}
         busy={false}
+        t={messages.en}
       />,
     );
 

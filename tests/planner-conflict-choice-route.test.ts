@@ -5,7 +5,7 @@ import path from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as submitConflictChoice } from "@/app/api/planner/conflict-choice/route";
 import { readPlannerFrontendSnapshot } from "@/lib/planner-frontend-integration/service";
@@ -17,6 +17,8 @@ describe("POST /api/planner/conflict-choice", () => {
   let tempDir: string;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-17T09:15:00+01:00"));
     tempDir = await mkdtemp(path.join(os.tmpdir(), "planner-conflict-choice-"));
     process.env.PLANNER_DATA_DIR = tempDir;
     const state = createEmptyPlannerState(new Date("2026-05-17T09:00:00+01:00"));
@@ -35,6 +37,7 @@ describe("POST /api/planner/conflict-choice", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     delete process.env.PLANNER_DATA_DIR;
     await rm(tempDir, { recursive: true, force: true });
   });

@@ -71,6 +71,32 @@ function createPlanningContext(base: PlannerState): NonNullable<PlannerFrontendI
   };
 }
 
+function syncPlanningContextNow(
+  state: PlannerFrontendIntegrationState,
+  now: Date,
+): PlannerFrontendIntegrationState {
+  if (!state.planning_context) {
+    return state;
+  }
+
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  const refreshedNow = formatLocalIso(new Date(`${state.planning_context.date}T${hh}:${mm}:${ss}`));
+
+  if (state.planning_context.now === refreshedNow) {
+    return state;
+  }
+
+  return {
+    ...state,
+    planning_context: {
+      ...state.planning_context,
+      now: refreshedNow,
+    },
+  };
+}
+
 function ensureFrontendState(base: PlannerState): PlannerFrontendIntegrationState {
   const resolved = resolvePlannerFrontendSlice(base);
   return plannerFrontendIntegrationStateSchema.parse({
@@ -345,8 +371,9 @@ async function recomputeAndPersist(
   trigger: PlannerFrontendTrigger,
   paths: PlannerStatePaths,
   option: PlannerConflictOption | null = null,
+  now = new Date(),
 ): Promise<MutateResult> {
-  const cleanState = withClearedConflictState(current);
+  const cleanState = syncPlanningContextNow(withClearedConflictState(current), now);
   const baseInput = buildPreviewInput(cleanState);
 
   if (option) {
@@ -467,7 +494,7 @@ export async function createPlannerTask(raw: unknown, paths = resolvePlannerStat
     return persistState(base, next, paths);
   }
 
-  return recomputeAndPersist(base, next, "task_added", paths);
+  return recomputeAndPersist(base, next, "task_added", paths, null, now);
 }
 
 export async function updatePlannerTask(taskId: string, raw: unknown, paths = resolvePlannerStatePaths(), now = new Date()) {
@@ -488,7 +515,7 @@ export async function updatePlannerTask(taskId: string, raw: unknown, paths = re
     return persistState(base, next, paths);
   }
 
-  return recomputeAndPersist(base, next, "task_updated", paths);
+  return recomputeAndPersist(base, next, "task_updated", paths, null, now);
 }
 
 export async function deletePlannerTask(taskId: string, paths = resolvePlannerStatePaths(), now = new Date()) {
@@ -512,7 +539,7 @@ export async function deletePlannerTask(taskId: string, paths = resolvePlannerSt
     }, paths);
   }
 
-  return recomputeAndPersist(base, next, "task_removed", paths);
+  return recomputeAndPersist(base, next, "task_removed", paths, null, now);
 }
 
 export async function submitPlannerDailyState(raw: unknown, paths = resolvePlannerStatePaths(), now = new Date()) {
@@ -527,18 +554,18 @@ export async function submitPlannerDailyState(raw: unknown, paths = resolvePlann
     return persistState(base, next, paths);
   }
 
-  return recomputeAndPersist(base, next, "state_updated", paths);
+  return recomputeAndPersist(base, next, "state_updated", paths, null, now);
 }
 
 export async function generatePlannerPreview(raw: unknown, paths = resolvePlannerStatePaths(), now = new Date()) {
   plannerGeneratePreviewRequestSchema.parse(raw);
   const { base, frontend } = await readBaseState(paths, now);
-  return recomputeAndPersist(base, frontend, "manual_recompute", paths);
+  return recomputeAndPersist(base, frontend, "manual_recompute", paths, null, now);
 }
 
 export async function submitPlannerConflictChoice(raw: unknown, paths = resolvePlannerStatePaths(), now = new Date()) {
   const body = plannerConflictChoiceRequestSchema.parse(raw);
   const { base, frontend } = await readBaseState(paths, now);
   findCurrentConflict(frontend, body);
-  return recomputeAndPersist(base, frontend, "conflict_choice_submitted", paths, body);
+  return recomputeAndPersist(base, frontend, "conflict_choice_submitted", paths, body, now);
 }

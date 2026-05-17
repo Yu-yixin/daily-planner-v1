@@ -15,6 +15,92 @@ export type MessageCatalog = {
   language: string;
   languageEnglish: string;
   languageChinese: string;
+  plannerEyebrow: string;
+  plannerHeroTitle: string;
+  plannerHeroDescription: string;
+  structuredTasksMetric: (count: number) => string;
+  queuedTasksMetric: (count: number) => string;
+  taskCreationViewEyebrow: string;
+  createStructuredTask: string;
+  updateStructuredTask: string;
+  taskFormDescription: string;
+  titleLabel: string;
+  deadlineLabel: string;
+  durationMinutesLabel: string;
+  dependenciesLabel: string;
+  noDependencyCandidatesYet: string;
+  focusRequirementLabel: string;
+  focusRequirementHint: string;
+  reasoningRequirementLabel: string;
+  reasoningRequirementHint: string;
+  neuralArousalRequirementLabel: string;
+  neuralArousalRequirementHint: string;
+  createTaskAction: string;
+  updateTaskAction: string;
+  cancelEditing: string;
+  editAction: string;
+  deleteAction: string;
+  taskSummary: (duration: number, deadline: string) => string;
+  dailyStateEyebrow: string;
+  sustainableCapacityTitle: string;
+  sustainableCapacityDescription: string;
+  currentFocusCapacityLabel: string;
+  currentFocusCapacityHint: string;
+  currentReasoningCapacityLabel: string;
+  currentReasoningCapacityHint: string;
+  currentNeuralArousalLabel: string;
+  currentNeuralArousalHint: string;
+  saveDailyStateAction: string;
+  savingExplicitPlannerState: string;
+  plannerRejectedRequest: string;
+  requestFailedBeforeSafeSnapshot: string;
+  taskUpdatedAndScheduleRefreshed: string;
+  taskCreatedAndExplicitStateSaved: string;
+  taskRemovedAndScheduleRefreshed: string;
+  dailyStateSavedAndScheduleRecomputed: string;
+  schedulePreviewRefreshed: string;
+  tradeoffAppliedForReplan: string;
+  scheduleViewEyebrow: string;
+  hybridTimeblockQueue: string;
+  recomputing: string;
+  recomputeSchedule: string;
+  currentAction: string;
+  plannerContext: string;
+  timezone: string;
+  anchorTime: string;
+  currentTime: string;
+  notSet: string;
+  resolveConflict: string;
+  tradeoffVisible: string;
+  flexibleBlock: string;
+  noTaskPlacedInBlockYet: string;
+  orderedQueue: string;
+  queueWillAppearAfterPreviewGeneration: string;
+  noScheduledTaskYetPlanner: string;
+  currentActionRunning: (start: string, end: string, queuePosition: number) => string;
+  currentActionUpNext: (start: string, end: string, queuePosition: number) => string;
+  queuePositionLabel: (queuePosition: number) => string;
+  conflictResolutionEyebrow: string;
+  chooseTradeoffForReplan: string;
+  primaryTask: string;
+  competingTask: string;
+  applyingChoice: string;
+  applyChoice: string;
+  close: string;
+  conflictOptionLabels: Record<string, string>;
+  actionCreateTaskTitle: string;
+  actionCreateTaskDetail: string;
+  actionSetDailyStateTitle: string;
+  actionSetDailyStateDetail: string;
+  actionUpdateStateTitle: string;
+  actionUpdateStateDetail: string;
+  actionSplitTaskTitle: string;
+  actionSplitTaskDetail: string;
+  actionResolveConflictTitle: string;
+  actionGenerateScheduleTitle: string;
+  actionGenerateScheduleDetail: string;
+  actionFollowScheduleTitle: string;
+  actionFollowScheduleDetail: string;
   appEyebrow: string;
   heroTitle: string;
   heroDescription: string;
@@ -103,6 +189,102 @@ export const messages: Record<Language, MessageCatalog> = {
     language: "Language",
     languageEnglish: "English",
     languageChinese: "中文",
+    plannerEyebrow: "Planner Frontend Integration V1",
+    plannerHeroTitle: "A calm single-day planner on top of the audited scheduler",
+    plannerHeroDescription:
+      "Tasks, state, previews, and conflict choices stay explicit. The scheduler remains the only place where ordering and constraint decisions are made.",
+    structuredTasksMetric: (count) => `${count} structured tasks`,
+    queuedTasksMetric: (count) => `${count} queued tasks`,
+    taskCreationViewEyebrow: "Task Creation View",
+    createStructuredTask: "Create a structured task",
+    updateStructuredTask: "Update a structured task",
+    taskFormDescription: "All fields are explicit. Dependency is optional, but every other scheduler dimension is required.",
+    titleLabel: "Title",
+    deadlineLabel: "Deadline",
+    durationMinutesLabel: "Duration (minutes)",
+    dependenciesLabel: "Dependencies",
+    noDependencyCandidatesYet: "No dependency candidates yet.",
+    focusRequirementLabel: "Focus requirement",
+    focusRequirementHint: "1 means almost no sustained attention. 5 means deep sustained focus.",
+    reasoningRequirementLabel: "Reasoning requirement",
+    reasoningRequirementHint: "1 means mechanical execution. 5 means high abstract reasoning.",
+    neuralArousalRequirementLabel: "Neural arousal requirement",
+    neuralArousalRequirementHint: "1 means very low activation. 5 means very high activation.",
+    createTaskAction: "Create task",
+    updateTaskAction: "Update task",
+    cancelEditing: "Cancel editing",
+    editAction: "Edit",
+    deleteAction: "Delete",
+    taskSummary: (duration, deadline) => `${duration} minutes, deadline ${deadline}`,
+    dailyStateEyebrow: "Daily State Input View",
+    sustainableCapacityTitle: "Set sustainable capacity for today",
+    sustainableCapacityDescription:
+      "Rate what is sustainable now, not your theoretical maximum and not your worst-case crash state.",
+    currentFocusCapacityLabel: "Current focus capacity",
+    currentFocusCapacityHint: "Stable sustainable focus only.",
+    currentReasoningCapacityLabel: "Current reasoning capacity",
+    currentReasoningCapacityHint: "Pick what you can sustain without forcing overload.",
+    currentNeuralArousalLabel: "Current neural arousal",
+    currentNeuralArousalHint: "This is your current sustainable activation level.",
+    saveDailyStateAction: "Save daily state",
+    savingExplicitPlannerState: "Saving your explicit planner state...",
+    plannerRejectedRequest: "The planner rejected that request.",
+    requestFailedBeforeSafeSnapshot: "The request failed before the planner could return a safe snapshot.",
+    taskUpdatedAndScheduleRefreshed: "Task updated and schedule refreshed.",
+    taskCreatedAndExplicitStateSaved: "Task created and explicit state saved.",
+    taskRemovedAndScheduleRefreshed: "Task removed and schedule refreshed.",
+    dailyStateSavedAndScheduleRecomputed: "Daily state saved and schedule recomputed.",
+    schedulePreviewRefreshed: "Schedule preview refreshed.",
+    tradeoffAppliedForReplan: "Tradeoff applied for this replan.",
+    scheduleViewEyebrow: "Schedule View",
+    hybridTimeblockQueue: "Hybrid timeblock queue",
+    recomputing: "Recomputing...",
+    recomputeSchedule: "Recompute schedule",
+    currentAction: "Current Action",
+    plannerContext: "Planner Context",
+    timezone: "Timezone",
+    anchorTime: "Anchor time",
+    currentTime: "Current time",
+    notSet: "Not set",
+    resolveConflict: "Resolve conflict",
+    tradeoffVisible: "Tradeoff visible",
+    flexibleBlock: "Flexible block",
+    noTaskPlacedInBlockYet: "No task is placed in this block yet.",
+    orderedQueue: "Ordered Queue",
+    queueWillAppearAfterPreviewGeneration: "The queue will appear here after preview generation.",
+    noScheduledTaskYetPlanner: "No scheduled task yet. Create tasks, set state, and generate a preview to populate the queue.",
+    currentActionRunning: (start, end, queuePosition) => `${start} to ${end} in queue position ${queuePosition}.`,
+    currentActionUpNext: (start, end, queuePosition) => `Next up: ${start} to ${end} in queue position ${queuePosition}.`,
+    queuePositionLabel: (queuePosition) => `Queue ${queuePosition}`,
+    conflictResolutionEyebrow: "Conflict Resolution",
+    chooseTradeoffForReplan: "Choose the tradeoff for this replan",
+    primaryTask: "Primary task",
+    competingTask: "Competing task",
+    applyingChoice: "Applying...",
+    applyChoice: "Apply choice",
+    close: "Close",
+    conflictOptionLabels: {
+      deadline_first: "Do deadline-first task",
+      unlock_first: "Do dependency-unlock task",
+      state_first: "Do state-matched task",
+      do_smaller_complete_task: "Do smaller complete task",
+      extend_time_block: "Extend current time block",
+      update_state: "Update daily state first",
+      split_task_manually: "Split task manually",
+    },
+    actionCreateTaskTitle: "Create your first task",
+    actionCreateTaskDetail: "Add at least one structured task before asking the scheduler to build today’s queue.",
+    actionSetDailyStateTitle: "Set today’s sustainable capacity",
+    actionSetDailyStateDetail: "Enter your current focus, reasoning, and activation capacity before scheduling.",
+    actionUpdateStateTitle: "Update your daily state",
+    actionUpdateStateDetail: "This tradeoff needs an explicit state update before the scheduler can continue.",
+    actionSplitTaskTitle: "Split or shorten the task",
+    actionSplitTaskDetail: "This tradeoff requires a manual task update before the scheduler can continue.",
+    actionResolveConflictTitle: "Resolve the current tradeoff",
+    actionGenerateScheduleTitle: "Generate today’s schedule",
+    actionGenerateScheduleDetail: "The scheduler has enough explicit input. Run a preview to build the hybrid timeblock queue.",
+    actionFollowScheduleTitle: "Follow the current queue",
+    actionFollowScheduleDetail: "The first scheduled task is your current action. Recompute whenever tasks or state change.",
     appEyebrow: "Local-First Daily Planner",
     heroTitle: "What should I do next?",
     heroDescription:
@@ -208,6 +390,100 @@ export const messages: Record<Language, MessageCatalog> = {
     language: "语言",
     languageEnglish: "English",
     languageChinese: "中文",
+    plannerEyebrow: "计划前端集成 V1",
+    plannerHeroTitle: "构建在审计调度器之上的平静单日规划器",
+    plannerHeroDescription: "任务、状态、预览和冲突选择都保持显式。调度器仍然是唯一负责排序与约束决策的地方。",
+    structuredTasksMetric: (count) => `${count} 个结构化任务`,
+    queuedTasksMetric: (count) => `${count} 个队列任务`,
+    taskCreationViewEyebrow: "任务创建视图",
+    createStructuredTask: "创建结构化任务",
+    updateStructuredTask: "更新结构化任务",
+    taskFormDescription: "所有字段都保持显式。依赖项可选，但其他调度维度都是必填项。",
+    titleLabel: "标题",
+    deadlineLabel: "截止时间",
+    durationMinutesLabel: "时长（分钟）",
+    dependenciesLabel: "依赖项",
+    noDependencyCandidatesYet: "还没有可选依赖项。",
+    focusRequirementLabel: "专注需求",
+    focusRequirementHint: "1 表示几乎不需要持续注意力，5 表示需要深度持续专注。",
+    reasoningRequirementLabel: "推理需求",
+    reasoningRequirementHint: "1 表示机械执行，5 表示需要高强度抽象推理。",
+    neuralArousalRequirementLabel: "神经唤醒需求",
+    neuralArousalRequirementHint: "1 表示非常低的激活水平，5 表示非常高的激活水平。",
+    createTaskAction: "创建任务",
+    updateTaskAction: "更新任务",
+    cancelEditing: "取消编辑",
+    editAction: "编辑",
+    deleteAction: "删除",
+    taskSummary: (duration, deadline) => `${duration} 分钟，截止时间 ${deadline}`,
+    dailyStateEyebrow: "每日状态输入视图",
+    sustainableCapacityTitle: "设置今天可持续的能力状态",
+    sustainableCapacityDescription: "请按你此刻真正可持续的状态评分，而不是理论上的上限，也不是最差时的崩溃状态。",
+    currentFocusCapacityLabel: "当前专注能力",
+    currentFocusCapacityHint: "只评估稳定可持续的专注力。",
+    currentReasoningCapacityLabel: "当前推理能力",
+    currentReasoningCapacityHint: "选择你无需强撑也能持续维持的水平。",
+    currentNeuralArousalLabel: "当前神经唤醒水平",
+    currentNeuralArousalHint: "这里表示你当前可持续维持的激活水平。",
+    saveDailyStateAction: "保存今日状态",
+    savingExplicitPlannerState: "正在保存你的显式计划状态...",
+    plannerRejectedRequest: "规划器拒绝了该请求。",
+    requestFailedBeforeSafeSnapshot: "请求在规划器返回安全快照前就失败了。",
+    taskUpdatedAndScheduleRefreshed: "任务已更新，日程也已刷新。",
+    taskCreatedAndExplicitStateSaved: "任务已创建，显式状态已保存。",
+    taskRemovedAndScheduleRefreshed: "任务已删除，日程也已刷新。",
+    dailyStateSavedAndScheduleRecomputed: "今日状态已保存，日程已重新计算。",
+    schedulePreviewRefreshed: "日程预览已刷新。",
+    tradeoffAppliedForReplan: "本次重排已应用权衡选择。",
+    scheduleViewEyebrow: "日程视图",
+    hybridTimeblockQueue: "混合时间块队列",
+    recomputing: "正在重新计算...",
+    recomputeSchedule: "重新计算日程",
+    currentAction: "当前动作",
+    plannerContext: "规划上下文",
+    timezone: "时区",
+    anchorTime: "锚点时间",
+    currentTime: "当前时间",
+    notSet: "未设置",
+    resolveConflict: "解决冲突",
+    tradeoffVisible: "可见权衡",
+    flexibleBlock: "弹性时间块",
+    noTaskPlacedInBlockYet: "这个时间块里还没有安排任务。",
+    orderedQueue: "有序队列",
+    queueWillAppearAfterPreviewGeneration: "生成预览后，队列会显示在这里。",
+    noScheduledTaskYetPlanner: "还没有已安排的任务。请先创建任务、设置状态，并生成预览来填充队列。",
+    currentActionRunning: (start, end, queuePosition) => `${start} 到 ${end}，队列位置 ${queuePosition}。`,
+    currentActionUpNext: (start, end, queuePosition) => `接下来：${start} 到 ${end}，队列位置 ${queuePosition}。`,
+    queuePositionLabel: (queuePosition) => `队列 ${queuePosition}`,
+    conflictResolutionEyebrow: "冲突处理",
+    chooseTradeoffForReplan: "为这次重排选择权衡方式",
+    primaryTask: "主任务",
+    competingTask: "竞争任务",
+    applyingChoice: "正在应用...",
+    applyChoice: "应用选择",
+    close: "关闭",
+    conflictOptionLabels: {
+      deadline_first: "优先处理截止更紧的任务",
+      unlock_first: "优先处理可解锁依赖的任务",
+      state_first: "优先处理更匹配当前状态的任务",
+      do_smaller_complete_task: "先做更小且可完整完成的任务",
+      extend_time_block: "延长当前时间块",
+      update_state: "先更新今日状态",
+      split_task_manually: "手动拆分任务",
+    },
+    actionCreateTaskTitle: "先创建你的第一个任务",
+    actionCreateTaskDetail: "至少先添加一个结构化任务，再让调度器构建今天的队列。",
+    actionSetDailyStateTitle: "设置今天可持续的能力状态",
+    actionSetDailyStateDetail: "在开始排程前，请先输入当前的专注、推理和激活能力。",
+    actionUpdateStateTitle: "更新你的每日状态",
+    actionUpdateStateDetail: "这个权衡需要你先显式更新状态，调度器才能继续。",
+    actionSplitTaskTitle: "拆分或缩短任务",
+    actionSplitTaskDetail: "这个权衡需要你先手动更新任务，调度器才能继续。",
+    actionResolveConflictTitle: "解决当前权衡冲突",
+    actionGenerateScheduleTitle: "生成今天的日程",
+    actionGenerateScheduleDetail: "调度器已经拿到足够的显式输入。运行预览来构建混合时间块队列。",
+    actionFollowScheduleTitle: "按当前队列执行",
+    actionFollowScheduleDetail: "队列中的第一个已安排任务就是当前动作。任务或状态变化后，请重新计算。",
     appEyebrow: "本地优先每日计划",
     heroTitle: "我接下来该做什么？",
     heroDescription:

@@ -5,6 +5,7 @@ import { startTransition, useState } from "react";
 import { ConflictResolutionModal } from "@/components/conflict-resolution-modal";
 import { FiveDotRating } from "@/components/five-dot-rating";
 import { PlannerScheduleView } from "@/components/planner-schedule-view";
+import { useLanguage } from "@/i18n/useLanguage";
 import type { PlannerTaskInput } from "@/lib/agent-planner-v1";
 import {
   plannerConflictChoiceRequestSchema,
@@ -57,6 +58,54 @@ function localInputToIso(value: string): string {
   return new Date(value).toISOString();
 }
 
+function resolveCurrentActionCopy(
+  action: PlannerFrontendSnapshot["current_action"],
+  t: ReturnType<typeof useLanguage>["t"],
+): { title: string; detail: string } {
+  switch (action.kind) {
+    case "create_task":
+      return {
+        title: t.actionCreateTaskTitle,
+        detail: t.actionCreateTaskDetail,
+      };
+    case "set_daily_state":
+      return {
+        title: t.actionSetDailyStateTitle,
+        detail: t.actionSetDailyStateDetail,
+      };
+    case "update_state":
+      return {
+        title: t.actionUpdateStateTitle,
+        detail: t.actionUpdateStateDetail,
+      };
+    case "split_task_manually":
+      return {
+        title: t.actionSplitTaskTitle,
+        detail: t.actionSplitTaskDetail,
+      };
+    case "resolve_conflict":
+      return {
+        title: t.actionResolveConflictTitle,
+        detail: action.detail,
+      };
+    case "generate_schedule":
+      return {
+        title: t.actionGenerateScheduleTitle,
+        detail: t.actionGenerateScheduleDetail,
+      };
+    case "follow_schedule":
+      return {
+        title: t.actionFollowScheduleTitle,
+        detail: t.actionFollowScheduleDetail,
+      };
+    default:
+      return {
+        title: action.title,
+        detail: action.detail,
+      };
+  }
+}
+
 function buildTaskFormFromTask(task: PlannerTaskInput): TaskFormState {
   return {
     title: task.title,
@@ -90,6 +139,7 @@ async function parseJsonResponse(response: Response): Promise<JsonResponse> {
 }
 
 export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.ReactElement {
+  const { language, setLanguage, t } = useLanguage();
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [taskForm, setTaskForm] = useState<TaskFormState>(INITIAL_TASK_FORM);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -100,7 +150,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       current_neural_arousal: 3,
     },
   );
-  const [statusMessage, setStatusMessage] = useState(initialSnapshot.current_action.detail);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(Boolean(initialSnapshot.state.conflict_state.pending_conflict));
   const [conflictChoice, setConflictChoice] = useState(initialSnapshot.state.conflict_state.pending_conflict?.options[0] ?? "");
@@ -108,6 +158,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
   const tasks = snapshot.state.tasks;
   const conflict = snapshot.state.conflict_state.pending_conflict;
   const editingTask = tasks.find((task) => task.id === editingTaskId) ?? null;
+  const currentActionCopy = resolveCurrentActionCopy(snapshot.current_action, t);
 
   function applySnapshot(nextSnapshot: PlannerFrontendSnapshot, message: string): void {
     startTransition(() => {
@@ -127,7 +178,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
 
   async function postJson(url: string, body: unknown, busyLabel: string, init?: RequestInit): Promise<PlannerFrontendSnapshot | null> {
     setBusyKey(busyLabel);
-    setStatusMessage("Saving your explicit planner state...");
+    setStatusMessage(t.savingExplicitPlannerState);
 
     try {
       const response = await fetch(url, {
@@ -140,13 +191,13 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       });
       const payload = await parseJsonResponse(response);
       if (!response.ok || !payload.snapshot) {
-        setStatusMessage(payload.error ?? "The planner rejected that request.");
+        setStatusMessage(payload.error ?? t.plannerRejectedRequest);
         return null;
       }
 
       return payload.snapshot;
     } catch {
-      setStatusMessage("The request failed before the planner could return a safe snapshot.");
+      setStatusMessage(t.requestFailedBeforeSafeSnapshot);
       return null;
     } finally {
       setBusyKey(null);
@@ -168,7 +219,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       return;
     }
 
-    applySnapshot(nextSnapshot, editingTaskId ? "Task updated and schedule refreshed." : "Task created and explicit state saved.");
+    applySnapshot(nextSnapshot, editingTaskId ? t.taskUpdatedAndScheduleRefreshed : t.taskCreatedAndExplicitStateSaved);
     setEditingTaskId(null);
     setTaskForm(INITIAL_TASK_FORM);
   }
@@ -179,7 +230,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       return;
     }
 
-    applySnapshot(nextSnapshot, "Task removed and schedule refreshed.");
+    applySnapshot(nextSnapshot, t.taskRemovedAndScheduleRefreshed);
     if (editingTaskId === taskId) {
       setEditingTaskId(null);
       setTaskForm(INITIAL_TASK_FORM);
@@ -194,7 +245,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       return;
     }
 
-    applySnapshot(nextSnapshot, "Daily state saved and schedule recomputed.");
+    applySnapshot(nextSnapshot, t.dailyStateSavedAndScheduleRecomputed);
   }
 
   async function recomputeSchedule(): Promise<void> {
@@ -203,7 +254,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       return;
     }
 
-    applySnapshot(nextSnapshot, "Schedule preview refreshed.");
+    applySnapshot(nextSnapshot, t.schedulePreviewRefreshed);
   }
 
   async function submitConflictChoice(): Promise<void> {
@@ -222,7 +273,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       return;
     }
 
-    applySnapshot(nextSnapshot, "Tradeoff applied for this replan.");
+    applySnapshot(nextSnapshot, t.tradeoffAppliedForReplan);
   }
 
   return (
@@ -230,41 +281,51 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
       <section className="rounded-[32px] border border-white/75 bg-white/92 p-6 shadow-[0_24px_90px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-teal-700">Planner Frontend Integration V1</p>
-            <h1 className="text-3xl font-semibold text-slate-950">A calm single-day planner on top of the audited scheduler</h1>
-            <p className="max-w-3xl text-sm leading-6 text-slate-600">
-              Tasks, state, previews, and conflict choices stay explicit. The scheduler remains the only place where
-              ordering and constraint decisions are made.
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-teal-700">{t.plannerEyebrow}</p>
+            <h1 className="text-3xl font-semibold text-slate-950">{t.plannerHeroTitle}</h1>
+            <p className="max-w-3xl text-sm leading-6 text-slate-600">{t.plannerHeroDescription}</p>
           </div>
-          <div className="rounded-[24px] bg-slate-950 px-5 py-4 text-sm text-white">
-            <div>{snapshot.state.tasks.length} structured tasks</div>
-            <div>{snapshot.state.latest_schedule_preview?.response.scheduled.length ?? 0} queued tasks</div>
+          <div className="flex flex-col gap-3 self-start lg:items-end">
+            <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+              <span>{t.language}</span>
+              <select
+                aria-label={t.language}
+                value={language}
+                onChange={(event) => setLanguage(event.target.value as typeof language)}
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 outline-none transition focus:border-teal-500"
+              >
+                <option value="en">{t.languageEnglish}</option>
+                <option value="zh">{t.languageChinese}</option>
+              </select>
+            </label>
+
+            <div className="rounded-[24px] bg-slate-950 px-5 py-4 text-sm text-white">
+              <div>{t.structuredTasksMetric(snapshot.state.tasks.length)}</div>
+              <div>{t.queuedTasksMetric(snapshot.state.latest_schedule_preview?.response.scheduled.length ?? 0)}</div>
+            </div>
           </div>
         </div>
       </section>
 
       <section className="rounded-[28px] border border-teal-100 bg-teal-50/80 px-5 py-4 text-sm text-teal-950">
-        <strong className="block">{snapshot.current_action.title}</strong>
-        {statusMessage}
+        <strong className="block">{currentActionCopy.title}</strong>
+        {statusMessage ?? currentActionCopy.detail}
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.25fr)]">
         <div className="space-y-6">
           <section className="rounded-[28px] border border-white/70 bg-white/92 p-6 shadow-[0_20px_80px_rgba(15,23,42,0.07)]">
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-teal-700">Task Creation View</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-teal-700">{t.taskCreationViewEyebrow}</p>
               <h2 className="text-2xl font-semibold text-slate-950">
-                {editingTask ? "Update a structured task" : "Create a structured task"}
+                {editingTask ? t.updateStructuredTask : t.createStructuredTask}
               </h2>
-              <p className="text-sm leading-6 text-slate-600">
-                All fields are explicit. Dependency is optional, but every other scheduler dimension is required.
-              </p>
+              <p className="text-sm leading-6 text-slate-600">{t.taskFormDescription}</p>
             </div>
 
             <form className="mt-6 space-y-5" onSubmit={submitTask}>
               <label className="block space-y-2">
-                <span className="text-sm font-semibold text-slate-900">Title</span>
+                <span className="text-sm font-semibold text-slate-900">{t.titleLabel}</span>
                 <input
                   required
                   value={taskForm.title}
@@ -275,7 +336,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
 
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block space-y-2">
-                  <span className="text-sm font-semibold text-slate-900">Deadline</span>
+                  <span className="text-sm font-semibold text-slate-900">{t.deadlineLabel}</span>
                   <input
                     required
                     type="datetime-local"
@@ -285,7 +346,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                   />
                 </label>
                 <label className="block space-y-2">
-                  <span className="text-sm font-semibold text-slate-900">Duration (minutes)</span>
+                  <span className="text-sm font-semibold text-slate-900">{t.durationMinutesLabel}</span>
                   <input
                     required
                     min={1}
@@ -298,7 +359,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
               </div>
 
               <div className="space-y-3">
-                <div className="text-sm font-semibold text-slate-900">Dependencies</div>
+                <div className="text-sm font-semibold text-slate-900">{t.dependenciesLabel}</div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   {tasks.filter((task) => task.id !== editingTaskId).length > 0 ? (
                     <div className="grid gap-3">
@@ -323,7 +384,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                         ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-500">No dependency candidates yet.</p>
+                    <p className="text-sm text-slate-500">{t.noDependencyCandidatesYet}</p>
                   )}
                 </div>
               </div>
@@ -331,24 +392,24 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
               <div className="grid gap-4">
                 <FiveDotRating
                   id="task-focus"
-                  label="Focus requirement"
+                  label={t.focusRequirementLabel}
                   value={taskForm.focus_requirement}
                   onChange={(value) => setTaskForm((current) => ({ ...current, focus_requirement: value }))}
-                  hint="1 means almost no sustained attention. 5 means deep sustained focus."
+                  hint={t.focusRequirementHint}
                 />
                 <FiveDotRating
                   id="task-reasoning"
-                  label="Reasoning requirement"
+                  label={t.reasoningRequirementLabel}
                   value={taskForm.reasoning_requirement}
                   onChange={(value) => setTaskForm((current) => ({ ...current, reasoning_requirement: value }))}
-                  hint="1 means mechanical execution. 5 means high abstract reasoning."
+                  hint={t.reasoningRequirementHint}
                 />
                 <FiveDotRating
                   id="task-arousal"
-                  label="Neural arousal requirement"
+                  label={t.neuralArousalRequirementLabel}
                   value={taskForm.neural_arousal_requirement}
                   onChange={(value) => setTaskForm((current) => ({ ...current, neural_arousal_requirement: value }))}
-                  hint="1 means very low activation. 5 means very high activation."
+                  hint={t.neuralArousalRequirementHint}
                 />
               </div>
 
@@ -358,7 +419,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                   disabled={busyKey === "task"}
                   className="rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
-                  {editingTask ? "Update task" : "Create task"}
+                  {editingTask ? t.updateTaskAction : t.createTaskAction}
                 </button>
                 {editingTask ? (
                   <button
@@ -369,7 +430,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                     }}
                     className="rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700"
                   >
-                    Cancel editing
+                    {t.cancelEditing}
                   </button>
                 ) : null}
               </div>
@@ -382,7 +443,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                     <div>
                       <h3 className="text-base font-semibold text-slate-900">{task.title}</h3>
                       <p className="text-sm text-slate-500">
-                        {task.duration} minutes, deadline {isoToLocalInput(task.deadline).replace("T", " ")}
+                        {t.taskSummary(task.duration, isoToLocalInput(task.deadline).replace("T", " "))}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -394,14 +455,14 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                         }}
                         className="rounded-full border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
                       >
-                        Edit
+                        {t.editAction}
                       </button>
                       <button
                         type="button"
                         onClick={() => void removeTask(task.id)}
                         className="rounded-full border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700"
                       >
-                        Delete
+                        {t.deleteAction}
                       </button>
                     </div>
                   </div>
@@ -412,34 +473,32 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
 
           <section className="rounded-[28px] border border-white/70 bg-white/92 p-6 shadow-[0_20px_80px_rgba(15,23,42,0.07)]">
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-teal-700">Daily State Input View</p>
-              <h2 className="text-2xl font-semibold text-slate-950">Set sustainable capacity for today</h2>
-              <p className="text-sm leading-6 text-slate-600">
-                Rate what is sustainable now, not your theoretical maximum and not your worst-case crash state.
-              </p>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-teal-700">{t.dailyStateEyebrow}</p>
+              <h2 className="text-2xl font-semibold text-slate-950">{t.sustainableCapacityTitle}</h2>
+              <p className="text-sm leading-6 text-slate-600">{t.sustainableCapacityDescription}</p>
             </div>
 
             <form className="mt-6 space-y-5" onSubmit={submitDailyState}>
               <FiveDotRating
                 id="daily-focus"
-                label="Current focus capacity"
+                label={t.currentFocusCapacityLabel}
                 value={dailyState.current_focus_capacity}
                 onChange={(value) => setDailyState((current) => ({ ...current, current_focus_capacity: value }))}
-                hint="Stable sustainable focus only."
+                hint={t.currentFocusCapacityHint}
               />
               <FiveDotRating
                 id="daily-reasoning"
-                label="Current reasoning capacity"
+                label={t.currentReasoningCapacityLabel}
                 value={dailyState.current_reasoning_capacity}
                 onChange={(value) => setDailyState((current) => ({ ...current, current_reasoning_capacity: value }))}
-                hint="Pick what you can sustain without forcing overload."
+                hint={t.currentReasoningCapacityHint}
               />
               <FiveDotRating
                 id="daily-arousal"
-                label="Current neural arousal"
+                label={t.currentNeuralArousalLabel}
                 value={dailyState.current_neural_arousal}
                 onChange={(value) => setDailyState((current) => ({ ...current, current_neural_arousal: value }))}
-                hint="This is your current sustainable activation level."
+                hint={t.currentNeuralArousalHint}
               />
 
               <button
@@ -447,7 +506,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                 disabled={busyKey === "daily-state"}
                 className="rounded-full bg-teal-700 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-teal-300"
               >
-                Save daily state
+                {t.saveDailyStateAction}
               </button>
             </form>
           </section>
@@ -458,6 +517,9 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
           onRecompute={() => void recomputeSchedule()}
           busy={busyKey === "preview"}
           onOpenConflict={() => setModalOpen(true)}
+          t={t}
+          currentActionTitle={currentActionCopy.title}
+          currentActionDetail={currentActionCopy.detail}
         />
       </section>
 
@@ -472,6 +534,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
         onClose={() => setModalOpen(false)}
         onSubmit={() => void submitConflictChoice()}
         busy={busyKey === "conflict"}
+        t={t}
       />
     </main>
   );
