@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PLANNER_STATE_VERSION, type PlannerState } from "@/lib/planner-state/schema";
+import { createEmptyPlannerFrontendIntegrationState } from "@/lib/planner-frontend-integration/schema";
 import { validatePlannerState } from "@/lib/planner-state/validate";
 
 function buildValidState(): PlannerState {
@@ -110,6 +111,7 @@ function buildValidState(): PlannerState {
       updated_at: "2026-05-16T11:20:00+01:00",
       last_runtime: "mock",
     },
+    frontend_integration_v1: createEmptyPlannerFrontendIntegrationState(),
   };
 }
 

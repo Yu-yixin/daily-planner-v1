@@ -1,7 +1,7 @@
 import { PlannerShell } from "@/components/planner-shell";
-import { readAppState } from "@/lib/state/store";
+import { readPlannerFrontendSnapshot } from "@/lib/planner-frontend-integration/service";
 
 export default async function HomePage(): Promise<React.ReactElement> {
-  const initialState = await readAppState();
-  return <PlannerShell initialState={initialState} />;
+  const initialSnapshot = await readPlannerFrontendSnapshot();
+  return <PlannerShell initialSnapshot={initialSnapshot} />;
 }

@@ -7,6 +7,7 @@ import {
   scheduleTypeSchema,
   taskCategorySchema,
 } from "@/lib/state/schema";
+import { plannerFrontendIntegrationStateSchema } from "@/lib/planner-frontend-integration/schema";
 
 export const PLANNER_STATE_VERSION = "1.0";
 
@@ -115,6 +116,19 @@ export const plannerStateSchema = z
     conversational_intake_snapshot: conversationalIntakeSnapshotSchema,
     execution_feedback: z.array(executionFeedbackEntrySchema),
     planner_metadata: plannerMetadataSchema,
+    frontend_integration_v1: plannerFrontendIntegrationStateSchema.optional().default({
+      tasks: [],
+      daily_state: null,
+      completed_task_ids: [],
+      planning_context: null,
+      latest_schedule_preview: null,
+      conflict_state: {
+        pending_conflict: null,
+        last_submitted_choice: null,
+        requires_state_update: false,
+        requires_manual_split: false,
+      },
+    }),
   })
   .strict();
 

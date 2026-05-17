@@ -1,6 +1,7 @@
 import { timeToMinutes } from "@/lib/utils";
 
 import { plannerStateSchema, PLANNER_STATE_VERSION, type PlannerState } from "@/lib/planner-state/schema";
+import { assertPlannerTaskDependencies } from "@/lib/agent-planner-v1/scheduler";
 
 function invariant(condition: boolean, message: string): asserts condition {
   if (!condition) {
@@ -43,6 +44,19 @@ export function validatePlannerState(input: PlannerState): PlannerState {
       scheduledTaskIds.add(item.task_id);
     }
   });
+
+  const frontend = state.frontend_integration_v1;
+  assertPlannerTaskDependencies(frontend.tasks);
+  frontend.completed_task_ids.forEach((taskId) => {
+    invariant(frontend.tasks.some((task) => task.id === taskId), `frontend_integration_v1 completed task "${taskId}" is missing.`);
+  });
+
+  if (frontend.conflict_state.pending_conflict) {
+    invariant(
+      frontend.tasks.some((task) => task.id === frontend.conflict_state.pending_conflict?.task_id),
+      "frontend_integration_v1 pending conflict references a missing task.",
+    );
+  }
 
   return state;
 }

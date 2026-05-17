@@ -3,15 +3,16 @@ import type { RestSuggestion } from "@/lib/state/schema";
 import type { AppState, ScheduleItem, Task, UserState } from "@/lib/state/schema";
 import type { DayState, FeedbackEntry, PlannerTask as LegacyPlannerTask } from "@/lib/schema";
 import { buildId, formatLocalIso } from "@/lib/utils";
+import { createEmptyPlannerFrontendIntegrationState } from "@/lib/planner-frontend-integration/schema";
 
 import {
   PLANNER_STATE_VERSION,
   type ConversationalIntakeSnapshot,
   type ExecutionFeedbackEntry,
+  type PlannerState,
   type PlannerEnergy,
   type PlannerMetadata,
   type PlannerScheduleItem,
-  type PlannerState,
   type PlannerTask,
   type PlannerTaskStatus,
 } from "@/lib/planner-state/schema";
@@ -57,6 +58,7 @@ export function createEmptyPlannerState(now = new Date()): PlannerState {
     conversational_intake_snapshot: createEmptyConversationalSnapshot(),
     execution_feedback: [],
     planner_metadata: createPlannerMetadata(now),
+    frontend_integration_v1: createEmptyPlannerFrontendIntegrationState(),
   };
 }
 
@@ -278,6 +280,7 @@ export function appStateToPlannerState(appState: AppState, existingState?: Plann
       last_updated: appState.user_state.last_updated,
       updated_at: appState.user_state.last_updated,
     },
+    frontend_integration_v1: base.frontend_integration_v1 ?? createEmptyPlannerFrontendIntegrationState(),
   };
 }
 
@@ -394,6 +397,7 @@ export function dayStateToPlannerState(dayState: DayState, existingState?: Plann
       updated_at: dayState.current_user_state.last_updated,
       last_runtime: "legacy",
     },
+    frontend_integration_v1: base.frontend_integration_v1 ?? createEmptyPlannerFrontendIntegrationState(),
   };
 }
 

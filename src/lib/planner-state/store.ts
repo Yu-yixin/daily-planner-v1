@@ -161,7 +161,7 @@ export async function writePlannerState(state: PlannerState, paths = resolvePlan
   await ensureDirs(paths);
 
   const serialized = JSON.stringify(parsed, null, 2);
-  const tempPath = `${paths.currentDayPath}.tmp`;
+  const tempPath = `${paths.currentDayPath}.${process.pid}.${Date.now()}.tmp`;
   const backupPath = path.join(paths.backupsDir, `current_day.${Date.now()}.json`);
 
   if (existsSync(paths.currentDayPath)) {

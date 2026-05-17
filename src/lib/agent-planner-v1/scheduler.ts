@@ -132,6 +132,23 @@ function buildDescendantCounts(taskMap: Map<string, PlannerTaskInput>): Map<stri
   return new Map(Array.from(taskMap.keys()).map((taskId) => [taskId, descendants.get(taskId)?.size ?? 0]));
 }
 
+export function assertPlannerTaskDependencies(tasks: PlannerTaskInput[]): void {
+  const taskMap = new Map<string, PlannerTaskInput>();
+  tasks.forEach((task) => {
+    invariant(!taskMap.has(task.id), `Duplicate task id "${task.id}".`);
+    taskMap.set(task.id, { ...task, dependency: [...task.dependency] });
+  });
+
+  taskMap.forEach((task) => {
+    task.dependency.forEach((dependencyId) => {
+      invariant(taskMap.has(dependencyId), `Task "${task.id}" depends on unknown task "${dependencyId}".`);
+      invariant(dependencyId !== task.id, `Task "${task.id}" cannot depend on itself.`);
+    });
+  });
+
+  buildDescendantCounts(taskMap);
+}
+
 function validateInput(input: AgentPlannerV1Input): {
   nowMs: number;
   blocks: NormalizedBlock[];
@@ -142,21 +159,11 @@ function validateInput(input: AgentPlannerV1Input): {
   invariant(isoDay(parsed.now) === parsed.date, `now must stay on ${parsed.date}.`);
 
   const blocks = normalizeBlocks(parsed);
-  const taskMap = new Map<string, PlannerTaskInput>();
-  parsed.tasks.forEach((task) => {
-    invariant(!taskMap.has(task.id), `Duplicate task id "${task.id}".`);
-    taskMap.set(task.id, { ...task, dependency: [...task.dependency] });
-  });
+  assertPlannerTaskDependencies(parsed.tasks);
+  const taskMap = new Map<string, PlannerTaskInput>(parsed.tasks.map((task) => [task.id, { ...task, dependency: [...task.dependency] }]));
 
   parsed.completed_task_ids.forEach((taskId) => {
     invariant(taskMap.has(taskId), `completed_task_ids contains unknown task "${taskId}".`);
-  });
-
-  taskMap.forEach((task) => {
-    task.dependency.forEach((dependencyId) => {
-      invariant(taskMap.has(dependencyId), `Task "${task.id}" depends on unknown task "${dependencyId}".`);
-      invariant(dependencyId !== task.id, `Task "${task.id}" cannot depend on itself.`);
-    });
   });
 
   return {
