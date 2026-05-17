@@ -45,10 +45,18 @@ If you want AI-backed planning locally, copy `.env.example` to `.env.local` and 
 - `npm run planner:status` shows whether ports `3000` and `3001` are free or occupied
 - `npm run planner:stop` stops the planner production server on port `3001`
 - `npm run planner:restart` restarts the planner production server on `3001`
+- `npm run release:check` runs the formal release gate: tests, lint, build, lifecycle status, and clean git
+
+## Release gate
+
+Before tagging or sharing a new release candidate, run `npm run release:check`.
+
+This is the authoritative release-quality gate for the repo. If it fails, the release is blocked.
 
 ## Release docs
 
 - [docs/friend_trial.md](docs/friend_trial.md)
+- [docs/release_process.md](docs/release_process.md)
 - [docs/trial_release.md](docs/trial_release.md)
 - [docs/startup.md](docs/startup.md)
 - [KNOWN_ISSUES.md](KNOWN_ISSUES.md)

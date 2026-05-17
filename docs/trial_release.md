@@ -33,6 +33,15 @@ This release is optimized for:
 - If the planner is already running from this repo, use `stop-planner.bat` or `npm run planner:restart`.
 - If the browser does not open, visit `http://localhost:3001` manually.
 
+## Release checklist
+
+For maintainers preparing a new GitHub trial release:
+
+1. Make sure the branch is clean.
+2. Run `npm run release:check`.
+3. Only create a release tag after the gate passes.
+4. Document any explicit limitations in the release closeout report.
+
 ## How to send feedback
 
 Use [FEEDBACK_TEMPLATE.md](../FEEDBACK_TEMPLATE.md).
@@ -67,6 +76,12 @@ If dependencies or Windows-side shims changed, the launcher may run `npm install
 
 - Double-click `stop-planner.bat`
 - or run `npm run planner:stop`
+
+## Tagging and rollback
+
+- Tag only after a green `npm run release:check`.
+- Keep rollback expectations in the release closeout report for that tag.
+- If the release gate is red, the release is not considered machine-verifiable.
 
 ## How to collect logs
 
