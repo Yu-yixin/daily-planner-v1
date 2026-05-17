@@ -27,6 +27,8 @@ The launcher will:
 3. If the message says the planner is already running, use [stop-planner.bat](stop-planner.bat) or run `npm run planner:restart`.
 4. Follow the structured template in [FEEDBACK_TEMPLATE.md](FEEDBACK_TEMPLATE.md).
 
+If you are sharing feedback through GitHub itself, the repository also includes issue templates for bug reports and UX feedback.
+
 ## Runtime model
 
 Use Windows native Node as the default runtime for this repo.
@@ -52,3 +54,4 @@ If you want AI-backed planning locally, copy `.env.example` to `.env.local` and 
 - [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 - [SECURITY_NOTES.md](SECURITY_NOTES.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
+- [release_notes.md](release_notes.md)

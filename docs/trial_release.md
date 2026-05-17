@@ -37,6 +37,8 @@ This release is optimized for:
 
 Use [FEEDBACK_TEMPLATE.md](../FEEDBACK_TEMPLATE.md).
 
+If you are filing feedback on GitHub, use the built-in issue templates for bug reports and UX feedback.
+
 Include:
 
 - your Windows version
