@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,8 +16,45 @@ import { buildConflictState, buildSnapshot } from "./helpers/planner-fixtures";
 
 describe("PlannerShell", () => {
   let tempDir: string;
+  const RealDate = Date;
+
+  function createUser() {
+    return userEvent.setup();
+  }
+
+  function getOrderedQueuePanel(): HTMLElement {
+    const panel = screen.getByText("Ordered Queue").closest("aside");
+    if (!panel) {
+      throw new Error("Ordered queue panel was not rendered.");
+    }
+
+    return panel;
+  }
 
   beforeEach(async () => {
+    const fixedNow = new RealDate("2026-05-17T09:15:00+01:00");
+    // Keep preview recomputes inside an active planning block; the service syncs planning_context.now from ambient time.
+    class MockDate extends RealDate {
+      constructor(...args: any[]) {
+        super(args.length === 0 ? fixedNow.getTime() : args[0]);
+      }
+
+      static now() {
+        return fixedNow.getTime();
+      }
+
+      static parse(value: string) {
+        return RealDate.parse(value);
+      }
+
+      static UTC(...args: Parameters<typeof RealDate.UTC>) {
+        return RealDate.UTC(...args);
+      }
+    }
+
+    vi.stubGlobal("Date", MockDate as unknown as DateConstructor);
+    vi.spyOn(window, "setInterval").mockImplementation(() => 1 as unknown as number);
+    vi.spyOn(window, "clearInterval").mockImplementation(() => undefined);
     tempDir = await mkdtemp(path.join(os.tmpdir(), "planner-shell-"));
     process.env.PLANNER_DATA_DIR = tempDir;
     window.localStorage.clear();
@@ -26,13 +63,14 @@ describe("PlannerShell", () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     window.localStorage.clear();
     delete process.env.PLANNER_DATA_DIR;
     await rm(tempDir, { recursive: true, force: true });
   });
 
   it("shows the language switcher in English by default and flips planner copy immediately", async () => {
-    const user = userEvent.setup();
+    const user = createUser();
     render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
     expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en");
@@ -47,7 +85,7 @@ describe("PlannerShell", () => {
   });
 
   it("persists the selected language after remount", async () => {
-    const user = userEvent.setup();
+    const user = createUser();
     const { unmount } = render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "zh");
@@ -62,7 +100,7 @@ describe("PlannerShell", () => {
   });
 
   it("completes the full daily planning flow from task creation to schedule generation", async () => {
-    const user = userEvent.setup();
+    const user = createUser();
     render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
     await user.type(screen.getByLabelText("Title"), "Write planner contract");
@@ -81,12 +119,16 @@ describe("PlannerShell", () => {
       expect(screen.getByText("Daily state saved and schedule recomputed.")).toBeInTheDocument();
     });
 
-    expect((await screen.findAllByText("Write planner contract")).length).toBeGreaterThan(0);
-    expect(screen.getByText((_, node) => node?.textContent === "Queue 1")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("1 queued tasks")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("planner-current-action-title")).toHaveTextContent("Write planner contract");
+    expect(within(getOrderedQueuePanel()).getByText("Write planner contract")).toBeInTheDocument();
   });
 
   it("shows conflict choices and applies a deterministic tradeoff preview", async () => {
-    const user = userEvent.setup();
+    const user = createUser();
     const state = createEmptyPlannerState(new Date("2026-05-17T09:00:00+01:00"));
     await writePlannerState(
       {
