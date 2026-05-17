@@ -22,12 +22,40 @@ For a friend trying the app locally:
 2. Run `npm run planner:prod`
 3. Open `http://localhost:3001`
 
+## Friend trial onboarding
+
+The lowest-friction Windows path is:
+
+1. Open this repo in Windows Explorer.
+2. Double-click [scripts/start-planner.bat](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/scripts/start-planner.bat).
+3. Wait for the launcher to finish its checks.
+4. The planner opens in your browser at `http://localhost:3001`.
+
+What the launcher does for you:
+
+- checks whether Windows Node and npm are available
+- installs dependencies automatically on the first launch
+- repairs Windows-side dependency shims if the repo was previously touched from another runtime
+- starts the planner production server on port `3001`
+- opens the browser automatically
+- writes logs to `logs/runtime/`
+
+If something goes wrong:
+
+1. Take a screenshot of the launcher window.
+2. Share the newest file from `logs/runtime/`.
+3. If the message mentions the planner already running, use `npm run planner:stop` or `npm run planner:restart`.
+
+For the full tester-facing guide, see [docs/friend_trial.md](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/docs/friend_trial.md).
+
 ## Commands
 
 - `npm run dev`
   Starts the development server on `http://localhost:3000`
 - `npm run planner:prod`
   Builds the app, starts the production server on `http://localhost:3001`, and fails clearly if the prod port is already occupied
+- `npm run planner:trial`
+  Runs the Windows-first friend trial launcher flow
 - `npm run planner:status`
   Shows whether ports `3000` and `3001` are free or occupied, plus the owning process when available
 - `npm run planner:stop`
