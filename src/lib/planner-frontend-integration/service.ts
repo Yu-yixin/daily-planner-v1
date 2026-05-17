@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   runAgentPlannerV1,
   type AgentPlannerV1Input,
+  type AgentPlannerV1Output,
   type PlannerTaskInput,
 } from "@/lib/agent-planner-v1";
 import { assertPlannerTaskDependencies } from "@/lib/agent-planner-v1/scheduler";
@@ -30,6 +31,8 @@ type MutateResult = {
   state: PlannerState;
   snapshot: PlannerFrontendSnapshot;
 };
+
+type ConflictState = PlannerFrontendIntegrationState["conflict_state"];
 
 const DEFAULT_TIME_BLOCK_TEMPLATE = [
   { id: "morning-focus", label: "Morning focus", start: "09:00", end: "12:00" },
@@ -114,15 +117,20 @@ function ensureTaskIdsKnown(tasks: PlannerTaskInput[], completedTaskIds: string[
   });
 }
 
+function createConflictState(overrides: Partial<ConflictState> = {}): ConflictState {
+  return {
+    pending_conflict: null,
+    last_submitted_choice: null,
+    requires_state_update: false,
+    requires_manual_split: false,
+    ...overrides,
+  };
+}
+
 function withClearedConflictState(state: PlannerFrontendIntegrationState): PlannerFrontendIntegrationState {
   return {
     ...state,
-    conflict_state: {
-      pending_conflict: null,
-      last_submitted_choice: null,
-      requires_state_update: false,
-      requires_manual_split: false,
-    },
+    conflict_state: createConflictState(),
   };
 }
 
@@ -365,6 +373,27 @@ async function persistState(base: PlannerState, nextSlice: PlannerFrontendIntegr
   };
 }
 
+function buildPreviewState(
+  state: PlannerFrontendIntegrationState,
+  trigger: PlannerFrontendTrigger,
+  request: AgentPlannerV1Input,
+  response: AgentPlannerV1Output,
+  lastSubmittedChoice: PlannerConflictOption | null,
+): PlannerFrontendIntegrationState {
+  return {
+    ...state,
+    latest_schedule_preview: {
+      trigger,
+      request,
+      response,
+    },
+    conflict_state: createConflictState({
+      pending_conflict: response.conflicts[0] ?? null,
+      last_submitted_choice: lastSubmittedChoice,
+    }),
+  };
+}
+
 async function recomputeAndPersist(
   base: PlannerState,
   current: PlannerFrontendIntegrationState,
@@ -383,57 +412,23 @@ async function recomputeAndPersist(
         base,
         {
           ...cleanState,
-          conflict_state: {
+          conflict_state: createConflictState({
             pending_conflict: cleanState.latest_schedule_preview?.response.conflicts[0] ?? null,
             last_submitted_choice: option,
             requires_state_update: mapping.mode === "needs_state_update",
             requires_manual_split: mapping.mode === "needs_manual_split",
-          },
+          }),
         },
         paths,
       );
     }
 
     const preview = runAgentPlannerV1(mapping.input);
-    return persistState(
-      base,
-      {
-        ...cleanState,
-        latest_schedule_preview: {
-          trigger,
-          request: mapping.input,
-          response: preview,
-        },
-        conflict_state: {
-          pending_conflict: preview.conflicts[0] ?? null,
-          last_submitted_choice: option,
-          requires_state_update: false,
-          requires_manual_split: false,
-        },
-      },
-      paths,
-    );
+    return persistState(base, buildPreviewState(cleanState, trigger, mapping.input, preview, option), paths);
   }
 
   const preview = runAgentPlannerV1(baseInput);
-  return persistState(
-    base,
-    {
-      ...cleanState,
-      latest_schedule_preview: {
-        trigger,
-        request: baseInput,
-        response: preview,
-      },
-      conflict_state: {
-        pending_conflict: preview.conflicts[0] ?? null,
-        last_submitted_choice: null,
-        requires_state_update: false,
-        requires_manual_split: false,
-      },
-    },
-    paths,
-  );
+  return persistState(base, buildPreviewState(cleanState, trigger, baseInput, preview, null), paths);
 }
 
 async function readBaseState(paths = resolvePlannerStatePaths(), now = new Date()): Promise<{
