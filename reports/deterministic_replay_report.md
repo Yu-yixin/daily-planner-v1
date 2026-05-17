@@ -20,16 +20,16 @@ Cross-process replay helper:
 
 Reference input:
 
-- [agent_planner_v1_valid_input.json](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/replay_input_examples/agent_planner_v1_valid_input.json)
+- `reports/replay_input_examples/agent_planner_v1_valid_input.json`
 
 Reference output:
 
-- [agent_planner_v1_valid_output.json](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/replay_output_examples/agent_planner_v1_valid_output.json)
-- [agent_planner_v1_valid_trace.json](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/replay_trace_examples/agent_planner_v1_valid_trace.json)
+- `reports/replay_output_examples/agent_planner_v1_valid_output.json`
+- `reports/replay_trace_examples/agent_planner_v1_valid_trace.json`
 
 Reference conflict sample:
 
-- [agent_planner_v1_conflict_output.json](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/replay_output_examples/agent_planner_v1_conflict_output.json)
+- `reports/replay_output_examples/agent_planner_v1_conflict_output.json`
 
 Observed stable output fingerprint for the valid replay sample:
 

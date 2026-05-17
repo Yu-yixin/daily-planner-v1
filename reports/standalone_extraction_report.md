@@ -10,7 +10,7 @@ Extracted `daily-planner-v1` from `agent-swarm` into an independent local-first 
 - Extraction method: clean copy, no Git history preservation
 
 ## Standalone Repo
-- Path: `/mnt/c/Users/yuyix/Desktop/daily-planner-v1`
+- Path: local checkout of `daily-planner-v1`
 - Branch: `main`
 - Initial commit: recorded in final delivery report after first commit is created
 

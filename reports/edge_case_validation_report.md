@@ -12,7 +12,7 @@
 
 Evidence:
 
-- [tests/agent-planner-v1.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.audit.test.ts)
+- `tests/agent-planner-v1.audit.test.ts`
 
 ### Hard Constraints
 
@@ -22,8 +22,8 @@ Evidence:
 
 Evidence:
 
-- [tests/agent-planner-v1.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.test.ts)
-- [tests/agent-planner-v1.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.audit.test.ts)
+- `tests/agent-planner-v1.test.ts`
+- `tests/agent-planner-v1.audit.test.ts`
 
 ### Timeblocks
 
@@ -34,8 +34,8 @@ Evidence:
 
 Evidence:
 
-- [tests/agent-planner-v1.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.audit.test.ts)
-- [tests/plan-current-task-route.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/plan-current-task-route.audit.test.ts)
+- `tests/agent-planner-v1.audit.test.ts`
+- `tests/plan-current-task-route.audit.test.ts`
 
 ### Conflict Detection
 
@@ -46,8 +46,8 @@ Evidence:
 
 Evidence:
 
-- [tests/agent-planner-v1.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.audit.test.ts)
-- [tests/agent-planner-v1.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.test.ts)
+- `tests/agent-planner-v1.audit.test.ts`
+- `tests/agent-planner-v1.test.ts`
 
 ## Not Expanded in This Requirement
 

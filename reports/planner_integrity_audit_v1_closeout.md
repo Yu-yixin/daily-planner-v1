@@ -15,11 +15,11 @@ Result:
 
 ## Invariant Results
 
-- See [scheduler_invariant_matrix.md](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/scheduler_invariant_matrix.md)
+- See `reports/scheduler_invariant_matrix.md`
 
 ## Replay Results
 
-- See [deterministic_replay_report.md](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/deterministic_replay_report.md)
+- See `reports/deterministic_replay_report.md`
 
 ## Determinism Results
 
@@ -28,7 +28,7 @@ Result:
 
 ## Edge Case Results
 
-- See [edge_case_validation_report.md](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/reports/edge_case_validation_report.md)
+- See `reports/edge_case_validation_report.md`
 
 ## Commit List
 

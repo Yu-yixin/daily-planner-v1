@@ -99,7 +99,7 @@ Behavior:
 
 Put the DeepSeek API key in:
 
-`/mnt/c/Users/yuyix/Desktop/daily-planner-v1/.env.local`
+`.env.local` at the repo root
 
 Example:
 

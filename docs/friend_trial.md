@@ -15,7 +15,7 @@ Do not launch the trial flow from WSL bash. The supported path is Windows Explor
 ## First startup
 
 1. Open the repo folder in Windows Explorer.
-2. Double-click [scripts/start-planner.bat](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/scripts/start-planner.bat).
+2. Double-click [start-planner.bat](../start-planner.bat).
 3. The launcher checks Node and npm.
 4. If dependencies are missing, it runs `npm install` for you.
 5. If the repo already has `node_modules` but Windows startup files are incomplete, it repairs them automatically.
@@ -28,7 +28,7 @@ Logs are written into `logs/runtime/`.
 
 After the first install, the same double-click flow should be faster:
 
-1. Double-click `scripts/start-planner.bat`
+1. Double-click `start-planner.bat`
 2. Wait for the success message
 3. Use the planner in your browser
 
@@ -97,4 +97,4 @@ When reporting a failure, send:
 2. The newest `launcher-*.log` file from `logs/runtime/`
 3. If present, the newest `planner-prod-*.stdout.log` and `planner-prod-*.stderr.log` files from `logs/runtime/`
 
-The file [logs/runtime/planner-prod-latest.txt](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/logs/runtime/planner-prod-latest.txt) points to the latest prod log pair after a successful production start.
+The file `logs/runtime/planner-prod-latest.txt` points to the latest prod log pair after a successful production start.

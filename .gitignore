@@ -4,9 +4,11 @@ node_modules/
 .codex-logs/
 logs/runtime/*
 !logs/runtime/.gitkeep
-.env
-.env.local
+.env*
+!.env.example
 *.log
+npm-debug.log*
+Desktop.ini
 data/current_day.json
 data/backups/
 tsconfig.tsbuildinfo

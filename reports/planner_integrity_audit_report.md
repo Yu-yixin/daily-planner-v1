@@ -16,13 +16,13 @@ The audit does not add scheduler features, task dimensions, adaptive logic, or U
 
 ## Audited Components
 
-- [src/lib/agent-planner-v1/schema.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/src/lib/agent-planner-v1/schema.ts)
-- [src/lib/agent-planner-v1/scheduler.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/src/lib/agent-planner-v1/scheduler.ts)
-- [src/app/api/plan-current-task/route.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/src/app/api/plan-current-task/route.ts)
-- [scripts/replay-agent-planner-v1.mjs](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/scripts/replay-agent-planner-v1.mjs)
-- [tests/agent-planner-v1.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.audit.test.ts)
-- [tests/agent-planner-v1.replay.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/agent-planner-v1.replay.test.ts)
-- [tests/plan-current-task-route.audit.test.ts](/mnt/c/Users/yuyix/Desktop/daily-planner-v1/tests/plan-current-task-route.audit.test.ts)
+- `src/lib/agent-planner-v1/schema.ts`
+- `src/lib/agent-planner-v1/scheduler.ts`
+- `src/app/api/plan-current-task/route.ts`
+- `scripts/replay-agent-planner-v1.mjs`
+- `tests/agent-planner-v1.audit.test.ts`
+- `tests/agent-planner-v1.replay.test.ts`
+- `tests/plan-current-task-route.audit.test.ts`
 
 ## Findings
 
