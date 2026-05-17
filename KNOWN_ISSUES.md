@@ -20,6 +20,13 @@
 - `planner:stop` only targets planner-owned listeners on the configured ports. It does not kill every `node.exe` process.
 - If you edit the repo from a mixed runtime setup and Windows launch shims become incomplete, the launcher may repair dependencies by running `npm install` again.
 
+## Current validation gap
+
+- `npm test` is not fully green on this release branch.
+- The current failures are `tests/planner-shell.test.tsx` and `tests/planner-frontend-integration.test.tsx`.
+- Both failures currently stop on a stale `"Queue 1"` assertion while the startup, build, and lifecycle release checks still pass.
+- Treat this as a known repo-quality issue rather than a friend-trial startup blocker.
+
 ## Out of scope for this release
 
 - cloud hosting
