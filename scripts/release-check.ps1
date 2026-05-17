@@ -5,6 +5,7 @@ $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $runtimeLogDir = Join-Path $repoRoot "logs\runtime"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $logPath = Join-Path $runtimeLogDir ("release-check-{0}.log" -f $timestamp)
+$checkStartedAt = Get-Date
 $results = New-Object System.Collections.Generic.List[object]
 
 New-Item -ItemType Directory -Force -Path $runtimeLogDir | Out-Null
@@ -28,9 +29,20 @@ function Invoke-LoggedCommand {
   Write-ReleaseLine ("       {0}" -f $CommandLine)
 
   $startedAt = Get-Date
-  & cmd.exe /d /c "cd /d `"$repoRoot`" && $CommandLine" 2>&1 | Tee-Object -FilePath $logPath -Append
-  $exitCode = $LASTEXITCODE
+  $nativeLog = Join-Path $runtimeLogDir ("release-check-native-{0}.log" -f ([Guid]::NewGuid().ToString("N")))
+  $cmdWithRedirect = "cd /d `"$repoRoot`" && $CommandLine 1> `"$nativeLog`" 2>&1"
+  $process = Start-Process -FilePath "cmd.exe" -ArgumentList "/d", "/c", $cmdWithRedirect -WorkingDirectory $repoRoot -PassThru -WindowStyle Hidden
+  Wait-Process -Id $process.Id
+  $exitCode = $process.ExitCode
   $duration = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 2)
+
+  if (Test-Path $nativeLog) {
+    Get-Content $nativeLog | ForEach-Object {
+      Write-Output $_
+      Add-Content -Path $logPath -Value $_ -Encoding UTF8
+    }
+    Remove-Item $nativeLog -Force
+  }
 
   if ($exitCode -ne 0) {
     $results.Add([pscustomobject]@{
@@ -60,12 +72,19 @@ function Assert-CleanGitState {
   Write-ReleaseLine ("       {0}" -f $commandLine)
 
   $startedAt = Get-Date
-  $statusLines = @(& cmd.exe /d /c "cd /d `"$repoRoot`" && $commandLine" 2>&1)
-  $exitCode = $LASTEXITCODE
+  $statusLog = Join-Path $runtimeLogDir ("release-check-native-{0}.log" -f ([Guid]::NewGuid().ToString("N")))
+  $cmdWithRedirect = "cd /d `"$repoRoot`" && $commandLine 1> `"$statusLog`" 2>&1"
+  $process = Start-Process -FilePath "cmd.exe" -ArgumentList "/d", "/c", $cmdWithRedirect -WorkingDirectory $repoRoot -PassThru -WindowStyle Hidden
+  Wait-Process -Id $process.Id
+  $statusLines = if (Test-Path $statusLog) { @(Get-Content $statusLog) } else { @() }
+  $exitCode = $process.ExitCode
   $duration = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 2)
 
   if ($statusLines.Count -gt 0) {
     $statusLines | Tee-Object -FilePath $logPath -Append | Out-Null
+  }
+  if (Test-Path $statusLog) {
+    Remove-Item $statusLog -Force
   }
 
   if ($exitCode -ne 0) {
@@ -108,7 +127,7 @@ function Write-Summary {
   Write-ReleaseLine "========================================"
   Write-ReleaseLine "Release Check Summary"
   Write-ReleaseLine "========================================"
-  Write-ReleaseLine ("Started at: {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
+  Write-ReleaseLine ("Started at: {0}" -f $checkStartedAt.ToString("yyyy-MM-dd HH:mm:ss"))
   Write-ReleaseLine ("Log file:   {0}" -f $logPath)
   Write-ReleaseLine ""
 
