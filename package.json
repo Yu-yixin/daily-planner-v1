@@ -15,6 +15,7 @@
     "planner:restart": "npm run planner:stop && npm run planner:prod",
     "planner:check-env": "powershell.exe -ExecutionPolicy Bypass -File scripts/check-environment.ps1",
     "planner:open": "powershell.exe -ExecutionPolicy Bypass -File scripts/open-planner.ps1",
+    "release:check": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/release-check.ps1",
     "lint": "eslint .",
     "test": "vitest run",
     "test:integration": "vitest run tests/planner-shell.test.tsx tests/planner-frontend-integration.test.tsx tests/planner-task-routes.test.ts tests/planner-daily-state-route.test.ts tests/planner-preview-route.test.ts tests/planner-conflict-choice-route.test.ts",
