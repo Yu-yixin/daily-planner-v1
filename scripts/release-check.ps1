@@ -80,7 +80,7 @@ function Assert-CleanGitState {
   $exitCode = $process.ExitCode
   $duration = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 2)
 
-  if ($statusLines.Count -gt 0) {
+  if (@($statusLines).Count -gt 0) {
     $statusLines | Tee-Object -FilePath $logPath -Append | Out-Null
   }
   if (Test-Path $statusLog) {
