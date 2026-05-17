@@ -95,6 +95,13 @@ Do not skip straight from “friend said it broke” to “ship a fix.”
 
 The triaged and accepted/rejected entries may reference the same raw item.
 
+Starter templates are available in:
+
+- `reports/trial_feedback/raw/feedback_raw_template.md`
+- `reports/trial_feedback/triaged/feedback_triage_template.md`
+- `reports/trial_feedback/accepted/accepted_feedback_template.md`
+- `reports/trial_feedback/rejected/rejected_feedback_template.md`
+
 ## Pattern review cadence
 
 After every few reports, scan for:
