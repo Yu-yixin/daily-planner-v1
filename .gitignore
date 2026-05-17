@@ -2,6 +2,8 @@ node_modules/
 .next/
 .planner/
 .codex-logs/
+logs/runtime/*
+!logs/runtime/.gitkeep
 .env
 .env.local
 *.log

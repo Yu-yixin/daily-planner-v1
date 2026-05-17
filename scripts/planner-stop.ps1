@@ -7,6 +7,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
+$repoRootPattern = [regex]::Escape($repoRoot.TrimEnd('\')) + '(\\|/)'
 function Get-TargetPorts {
   param([string]$RequestedMode)
 
@@ -56,7 +57,7 @@ function Test-IsPlannerProcess {
     return $false
   }
 
-  return $commandLine -like "*$RepoRoot*" -and $commandLine -like "*next*"
+  return ($commandLine -match $repoRootPattern) -and $commandLine -like "*next*"
 }
 
 function Wait-UntilPortFree {

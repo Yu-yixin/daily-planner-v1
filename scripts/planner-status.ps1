@@ -2,6 +2,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
+$repoRootPattern = [regex]::Escape($repoRoot.TrimEnd('\')) + '(\\|/)'
 $portConfig = @(
   @{ Role = "dev"; Port = 3000 },
   @{ Role = "prod"; Port = 3001 }
@@ -41,7 +42,7 @@ function Get-ListenerRows {
     $plannerRepo = $false
 
     if ($commandLine -ne "<unresolved>") {
-      $plannerRepo = $commandLine -like "*$RepoRoot*"
+      $plannerRepo = $commandLine -match $repoRootPattern
     }
 
     $rows += [pscustomobject]@{
