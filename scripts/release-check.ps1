@@ -81,7 +81,10 @@ function Assert-CleanGitState {
   $duration = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 2)
 
   if (@($statusLines).Count -gt 0) {
-    $statusLines | Tee-Object -FilePath $logPath -Append | Out-Null
+    $statusLines | ForEach-Object {
+      Write-Output $_
+      Add-Content -Path $logPath -Value $_ -Encoding UTF8
+    }
   }
   if (Test-Path $statusLog) {
     Remove-Item $statusLog -Force
