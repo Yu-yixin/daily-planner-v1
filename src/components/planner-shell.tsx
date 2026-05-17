@@ -34,6 +34,8 @@ type JsonResponse = {
   error?: string;
 };
 
+type DailyState = NonNullable<PlannerFrontendSnapshot["state"]["daily_state"]>;
+
 const INITIAL_TASK_FORM: TaskFormState = {
   title: "",
   dependency: [],
@@ -43,6 +45,14 @@ const INITIAL_TASK_FORM: TaskFormState = {
   reasoning_requirement: 3,
   neural_arousal_requirement: 3,
 };
+
+function createDefaultDailyState(): DailyState {
+  return {
+    current_focus_capacity: 3,
+    current_reasoning_capacity: 3,
+    current_neural_arousal: 3,
+  };
+}
 
 function isoToLocalInput(value: string): string {
   const date = new Date(value);
@@ -118,6 +128,10 @@ function buildTaskFormFromTask(task: PlannerTaskInput): TaskFormState {
   };
 }
 
+function resolveDailyState(snapshot: PlannerFrontendSnapshot): DailyState {
+  return snapshot.state.daily_state ?? createDefaultDailyState();
+}
+
 async function parseJsonResponse(response: Response): Promise<JsonResponse> {
   const text = await response.text();
   if (!text.trim()) {
@@ -143,13 +157,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [taskForm, setTaskForm] = useState<TaskFormState>(INITIAL_TASK_FORM);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [dailyState, setDailyState] = useState(
-    initialSnapshot.state.daily_state ?? {
-      current_focus_capacity: 3,
-      current_reasoning_capacity: 3,
-      current_neural_arousal: 3,
-    },
-  );
+  const [dailyState, setDailyState] = useState(() => resolveDailyState(initialSnapshot));
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(Boolean(initialSnapshot.state.conflict_state.pending_conflict));
@@ -158,19 +166,19 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
   const tasks = snapshot.state.tasks;
   const conflict = snapshot.state.conflict_state.pending_conflict;
   const editingTask = tasks.find((task) => task.id === editingTaskId) ?? null;
+  const dependencyCandidates = tasks.filter((task) => task.id !== editingTaskId);
   const currentActionCopy = resolveCurrentActionCopy(snapshot.current_action, t);
+
+  function resetTaskEditor(): void {
+    setEditingTaskId(null);
+    setTaskForm(INITIAL_TASK_FORM);
+  }
 
   function applySnapshot(nextSnapshot: PlannerFrontendSnapshot, message: string): void {
     startTransition(() => {
       setSnapshot(nextSnapshot);
       setStatusMessage(message);
-      setDailyState(
-        nextSnapshot.state.daily_state ?? {
-          current_focus_capacity: 3,
-          current_reasoning_capacity: 3,
-          current_neural_arousal: 3,
-        },
-      );
+      setDailyState(resolveDailyState(nextSnapshot));
       setModalOpen(Boolean(nextSnapshot.state.conflict_state.pending_conflict));
       setConflictChoice(nextSnapshot.state.conflict_state.pending_conflict?.options[0] ?? "");
     });
@@ -220,8 +228,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
     }
 
     applySnapshot(nextSnapshot, editingTaskId ? t.taskUpdatedAndScheduleRefreshed : t.taskCreatedAndExplicitStateSaved);
-    setEditingTaskId(null);
-    setTaskForm(INITIAL_TASK_FORM);
+    resetTaskEditor();
   }
 
   async function removeTask(taskId: string): Promise<void> {
@@ -232,8 +239,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
 
     applySnapshot(nextSnapshot, t.taskRemovedAndScheduleRefreshed);
     if (editingTaskId === taskId) {
-      setEditingTaskId(null);
-      setTaskForm(INITIAL_TASK_FORM);
+      resetTaskEditor();
     }
   }
 
@@ -361,27 +367,25 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
               <div className="space-y-3">
                 <div className="text-sm font-semibold text-slate-900">{t.dependenciesLabel}</div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  {tasks.filter((task) => task.id !== editingTaskId).length > 0 ? (
+                  {dependencyCandidates.length > 0 ? (
                     <div className="grid gap-3">
-                      {tasks
-                        .filter((task) => task.id !== editingTaskId)
-                        .map((task) => (
-                          <label key={task.id} className="flex items-center gap-3 text-sm text-slate-700">
-                            <input
-                              type="checkbox"
-                              checked={taskForm.dependency.includes(task.id)}
-                              onChange={(event) =>
-                                setTaskForm((current) => ({
-                                  ...current,
-                                  dependency: event.target.checked
-                                    ? [...current.dependency, task.id]
-                                    : current.dependency.filter((id) => id !== task.id),
-                                }))
-                              }
-                            />
-                            <span>{task.title}</span>
-                          </label>
-                        ))}
+                      {dependencyCandidates.map((task) => (
+                        <label key={task.id} className="flex items-center gap-3 text-sm text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={taskForm.dependency.includes(task.id)}
+                            onChange={(event) =>
+                              setTaskForm((current) => ({
+                                ...current,
+                                dependency: event.target.checked
+                                  ? [...current.dependency, task.id]
+                                  : current.dependency.filter((id) => id !== task.id),
+                              }))
+                            }
+                          />
+                          <span>{task.title}</span>
+                        </label>
+                      ))}
                     </div>
                   ) : (
                     <p className="text-sm text-slate-500">{t.noDependencyCandidatesYet}</p>
@@ -424,10 +428,7 @@ export function PlannerShell({ initialSnapshot }: PlannerShellProps): React.Reac
                 {editingTask ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingTaskId(null);
-                      setTaskForm(INITIAL_TASK_FORM);
-                    }}
+                    onClick={resetTaskEditor}
                     className="rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700"
                   >
                     {t.cancelEditing}
