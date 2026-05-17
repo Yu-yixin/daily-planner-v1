@@ -37,6 +37,38 @@ latest_log:
 notes:
 ```
 
+## Confusion report
+
+```yaml
+type: confusion_report
+windows_version:
+node_version:
+startup_path:
+where_you_got_stuck:
+what_you_thought_would_happen:
+what_you_tried_next:
+what_words_or_labels_felt_unclear:
+screenshots:
+latest_log:
+notes:
+```
+
+## Feature request
+
+```yaml
+type: feature_request
+windows_version:
+node_version:
+startup_path:
+problem_you_were_trying_to_solve:
+what_you_expected_the_planner_to_do:
+what_happened_instead:
+workaround_if_any:
+screenshots:
+latest_log:
+notes:
+```
+
 ## Log instructions
 
 Attach:

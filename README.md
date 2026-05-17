@@ -53,9 +53,21 @@ Before tagging or sharing a new release candidate, run `npm run release:check`.
 
 This is the authoritative release-quality gate for the repo. If it fails, the release is blocked.
 
+## Real friend trials
+
+If you are moving from internal validation into real external trials:
+
+1. Run `npm run release:check`
+2. Share the repo plus the README with the tester
+3. Ask them to follow the README only at first
+4. Collect reports using [FEEDBACK_TEMPLATE.md](FEEDBACK_TEMPLATE.md)
+5. Store and triage incoming feedback using [docs/friend_trial_protocol.md](docs/friend_trial_protocol.md) and [docs/feedback_triage.md](docs/feedback_triage.md)
+
 ## Release docs
 
 - [docs/friend_trial.md](docs/friend_trial.md)
+- [docs/friend_trial_protocol.md](docs/friend_trial_protocol.md)
+- [docs/feedback_triage.md](docs/feedback_triage.md)
 - [docs/release_process.md](docs/release_process.md)
 - [docs/trial_release.md](docs/trial_release.md)
 - [docs/startup.md](docs/startup.md)
