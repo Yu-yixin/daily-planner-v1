@@ -10,6 +10,7 @@ import { PlannerShell } from "@/components/planner-shell";
 import { readPlannerFrontendSnapshot } from "@/lib/planner-frontend-integration/service";
 import { createEmptyPlannerState } from "@/lib/planner-state/adapters";
 import { resolvePlannerStatePaths, writePlannerState } from "@/lib/planner-state/store";
+import { LANGUAGE_STORAGE_KEY } from "@/i18n/messages";
 import { createPlannerRouteFetch } from "./helpers/planner-route-dispatch";
 import { buildConflictState, buildSnapshot } from "./helpers/planner-fixtures";
 
@@ -19,13 +20,45 @@ describe("PlannerShell", () => {
   beforeEach(async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "planner-shell-"));
     process.env.PLANNER_DATA_DIR = tempDir;
+    window.localStorage.clear();
     vi.stubGlobal("fetch", createPlannerRouteFetch());
   });
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    window.localStorage.clear();
     delete process.env.PLANNER_DATA_DIR;
     await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("shows the language switcher in English by default and flips planner copy immediately", async () => {
+    const user = userEvent.setup();
+    render(<PlannerShell initialSnapshot={buildSnapshot()} />);
+
+    expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+    expect(screen.getByRole("heading", { name: "A calm single-day planner on top of the audited scheduler" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "zh");
+
+    expect(screen.getByRole("combobox", { name: "语言" })).toHaveValue("zh");
+    expect(screen.getByRole("heading", { name: "构建在审计调度器之上的平静单日规划器" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存今日状态" })).toBeInTheDocument();
+    expect(screen.getByText("混合时间块队列")).toBeInTheDocument();
+  });
+
+  it("persists the selected language after remount", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<PlannerShell initialSnapshot={buildSnapshot()} />);
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "zh");
+
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("zh");
+
+    unmount();
+    render(<PlannerShell initialSnapshot={buildSnapshot()} />);
+
+    expect(screen.getByRole("combobox", { name: "语言" })).toHaveValue("zh");
+    expect(screen.getByRole("heading", { name: "构建在审计调度器之上的平静单日规划器" })).toBeInTheDocument();
   });
 
   it("completes the full daily planning flow from task creation to schedule generation", async () => {
@@ -33,7 +66,7 @@ describe("PlannerShell", () => {
     render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
     await user.type(screen.getByLabelText("Title"), "Write planner contract");
-    await user.type(screen.getByLabelText("Deadline"), "2026-05-17T12:00");
+    await user.type(screen.getByLabelText("Deadline"), "2026-05-17T23:00");
     await user.clear(screen.getByLabelText("Duration (minutes)"));
     await user.type(screen.getByLabelText("Duration (minutes)"), "60");
     await user.click(screen.getByRole("button", { name: "Create task" }));
@@ -49,7 +82,7 @@ describe("PlannerShell", () => {
     });
 
     expect((await screen.findAllByText("Write planner contract")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Queue 1")).toBeInTheDocument();
+    expect(screen.getByText((_, node) => node?.textContent === "Queue 1")).toBeInTheDocument();
   });
 
   it("shows conflict choices and applies a deterministic tradeoff preview", async () => {
