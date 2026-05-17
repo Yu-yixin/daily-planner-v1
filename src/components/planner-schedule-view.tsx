@@ -16,6 +16,8 @@ type PlannerScheduleViewProps = {
   currentActionDetail: string;
 };
 
+type ScheduledEntry = AgentPlannerV1Output["scheduled"][number];
+
 function formatClock(value: string, timezone: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
@@ -23,6 +25,10 @@ function formatClock(value: string, timezone: string): string {
     hour12: false,
     timeZone: timezone,
   }).format(new Date(value));
+}
+
+function formatClockRange(start: string, end: string, timezone: string): string {
+  return `${formatClock(start, timezone)} to ${formatClock(end, timezone)}`;
 }
 
 function groupedSchedule(output: AgentPlannerV1Output, blocks: PlannerTimeBlockInput[]) {
@@ -48,6 +54,29 @@ function resolveCurrentItem(output: AgentPlannerV1Output | null, now: Date) {
   }
 
   return output.scheduled.find((entry) => new Date(entry.start).getTime() > nowMs) ?? null;
+}
+
+function resolveCurrentActionCopy(
+  currentItem: ScheduledEntry | null,
+  currentTime: Date,
+  timezone: string,
+  t: MessageCatalog,
+): string {
+  if (!currentItem) {
+    return t.noScheduledTaskYetPlanner;
+  }
+
+  const nowMs = currentTime.getTime();
+  const startMs = new Date(currentItem.start).getTime();
+  const endMs = new Date(currentItem.end).getTime();
+  const start = formatClock(currentItem.start, timezone);
+  const end = formatClock(currentItem.end, timezone);
+
+  if (startMs <= nowMs && nowMs < endMs) {
+    return t.currentActionRunning(start, end, currentItem.queue_position);
+  }
+
+  return t.currentActionUpNext(start, end, currentItem.queue_position);
 }
 
 export function PlannerScheduleView({
@@ -77,19 +106,7 @@ export function PlannerScheduleView({
   const timezone = snapshot.state.planning_context?.timezone ?? preview?.response.timezone ?? "UTC";
   const currentItem = resolveCurrentItem(preview?.response ?? null, currentTime);
   const hasConflict = Boolean(snapshot.state.conflict_state.pending_conflict);
-  const currentActionCopy = currentItem
-    ? new Date(currentItem.start).getTime() <= currentTime.getTime() && currentTime.getTime() < new Date(currentItem.end).getTime()
-      ? t.currentActionRunning(
-          formatClock(currentItem.start, timezone),
-          formatClock(currentItem.end, timezone),
-          currentItem.queue_position,
-        )
-      : t.currentActionUpNext(
-          formatClock(currentItem.start, timezone),
-          formatClock(currentItem.end, timezone),
-          currentItem.queue_position,
-        )
-    : t.noScheduledTaskYetPlanner;
+  const currentActionCopy = resolveCurrentActionCopy(currentItem, currentTime, timezone, t);
 
   return (
     <section className="space-y-5 rounded-[28px] border border-white/70 bg-white/92 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
@@ -166,9 +183,7 @@ export function PlannerScheduleView({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-semibold text-slate-900">{block.label}</h3>
-                  <p className="text-sm text-slate-500">
-                    {formatClock(block.start, timezone)} to {formatClock(block.end, timezone)}
-                  </p>
+                  <p className="text-sm text-slate-500">{formatClockRange(block.start, block.end, timezone)}</p>
                 </div>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-500">
                   {t.flexibleBlock}
@@ -184,9 +199,7 @@ export function PlannerScheduleView({
                           {t.queuePositionLabel(item.queue_position)}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {formatClock(item.start, timezone)} to {formatClock(item.end, timezone)}
-                      </p>
+                      <p className="mt-1 text-sm text-slate-600">{formatClockRange(item.start, item.end, timezone)}</p>
                     </div>
                   ))
                 ) : (
@@ -204,9 +217,7 @@ export function PlannerScheduleView({
               preview.response.scheduled.map((entry) => (
                 <div key={entry.task_id} className="rounded-2xl bg-slate-50 px-4 py-3">
                   <div className="text-sm font-semibold text-slate-900">{entry.title}</div>
-                  <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
-                    {formatClock(entry.start, timezone)} to {formatClock(entry.end, timezone)}
-                  </div>
+                  <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{formatClockRange(entry.start, entry.end, timezone)}</div>
                 </div>
               ))
             ) : (
