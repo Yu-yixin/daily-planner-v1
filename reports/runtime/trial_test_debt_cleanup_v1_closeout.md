@@ -59,20 +59,53 @@ The test fix should:
 
 ## Assertions changed
 
-Pending implementation.
+- `tests/planner-shell.test.tsx`
+  - removed the brittle literal `"Queue 1"` assertion
+  - fixed ambient current time to `2026-05-17T09:15:00+01:00` for the suite
+  - now asserts:
+    - `1 queued tasks`
+    - current action title equals the scheduled task
+    - ordered queue contains the scheduled task
+- `tests/planner-frontend-integration.test.tsx`
+  - removed the brittle literal `"Queue 1"` assertion
+  - fixed ambient current time to `2026-05-17T09:15:00+01:00` for the suite
+  - now asserts:
+    - `1 queued tasks`
+    - current action title equals the scheduled task
+    - ordered queue contains the scheduled task
 
 ## Regression protection added
 
-Pending implementation.
+- deterministic current-time control for the affected UI integration suites without faking the full async runtime
+- explicit semantic coverage for:
+  - successful queue generation after daily-state save
+  - visible current-action promotion of the scheduled task
+  - visible ordered-queue membership
+- live clock interval muted inside the affected suites to prevent unrelated render churn during these tests
 
 ## Full validation results
 
-Pending implementation.
+- `npx vitest run tests/planner-shell.test.tsx tests/planner-frontend-integration.test.tsx`: passed
+- `npm test`: passed
+  - 29 test files passed
+  - 107 tests passed
+- `npm run lint`: passed
+- `npm run build`: passed
+- `npm run planner:prod`: passed
+- `npm run planner:status`: passed
+- `npm run planner:stop`: passed
+
+Additional notes:
+
+- the suite still prints `MODULE_TYPELESS_PACKAGE_JSON` warnings from Node while replay tests import the scheduler entrypoint as ESM
+- those warnings did not fail the suite and are separate from the resolved UI regression debt
 
 ## Remaining known issues
 
-Pending implementation.
+- no known failing automated tests remain after this cleanup
+- `KNOWN_ISSUES.md` no longer lists the queue-rendering test debt
+- non-failing warnings remain in the test output, but they are not current release blockers
 
 ## Git status output
 
-Pending implementation.
+- final target before handoff: `git status --short --untracked-files=all` is empty
