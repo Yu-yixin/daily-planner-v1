@@ -1,152 +1,122 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import os from "node:os";
+import path from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlannerShell } from "@/components/planner-shell";
-import type { DayState } from "@/lib/schema";
-
-const sampleDay: DayState = {
-  version: "0.1.0",
-  date: "2026-05-16",
-  day_status: "active",
-  energy_template: {
-    high: [
-      { start: "09:00", end: "11:20" },
-      { start: "15:00", end: "18:00" },
-    ],
-    low: [{ start: "12:00", end: "14:00" }],
-    normal: [
-      { start: "08:00", end: "09:00" },
-      { start: "11:20", end: "12:00" },
-      { start: "14:00", end: "15:00" },
-      { start: "18:00", end: "22:00" },
-    ],
-  },
-  current_user_state: {
-    energy: 3,
-    anxiety: 2,
-    last_updated: "2026-05-16T09:00:00+01:00",
-  },
-  tasks: [
-    {
-      id: "task_001",
-      title: "Write planner schema",
-      description: "Design the JSON schema for planner state.",
-      type: "coding",
-      tags: ["coding", "high_energy", "architecture"],
-      importance: 4,
-      urgency: 3,
-      estimated_minutes: 60,
-      energy_required: "high",
-      status: "pending",
-      planned_start: "09:20",
-      planned_end: "10:20",
-      actual_minutes: null,
-      feedback_history: [],
-      ai_reason_hidden: "Fits the morning focus window.",
-    },
-  ],
-  current_task_id: "task_001",
-  events: [],
-};
+import { readPlannerFrontendSnapshot } from "@/lib/planner-frontend-integration/service";
+import { createEmptyPlannerState } from "@/lib/planner-state/adapters";
+import { resolvePlannerStatePaths, writePlannerState } from "@/lib/planner-state/store";
+import { LANGUAGE_STORAGE_KEY } from "@/i18n/messages";
+import { createPlannerRouteFetch } from "./helpers/planner-route-dispatch";
+import { buildConflictState, buildSnapshot } from "./helpers/planner-fixtures";
 
 describe("PlannerShell", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url.endsWith("/api/day")) {
-          return new Response(JSON.stringify(sampleDay), { status: 200 });
-        }
+  let tempDir: string;
 
-        if (url.endsWith("/api/event")) {
-          return new Response(
-            JSON.stringify({
-              updated_state: {
-                ...sampleDay,
-                tasks: [
-                  {
-                    ...sampleDay.tasks[0],
-                    status: "done",
-                    feedback_history: [
-                      {
-                        created_at: "2026-05-16T10:25:00+01:00",
-                        new_status: "done",
-                        actual_minutes: 45,
-                        energy: 3,
-                        anxiety: 2,
-                        note: "Wrapped up.",
-                      },
-                    ],
-                  },
-                ],
-                current_task_id: null,
-              },
-            }),
-            { status: 200 },
-          );
-        }
-
-        if (url.endsWith("/api/regenerate")) {
-          return new Response(JSON.stringify({ updated_state: sampleDay }), { status: 200 });
-        }
-
-        if (url.endsWith("/api/day/create")) {
-          return new Response(JSON.stringify({ updated_state: sampleDay }), { status: 200 });
-        }
-
-        throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-      }),
-    );
+  beforeEach(async () => {
+    tempDir = await mkdtemp(path.join(os.tmpdir(), "planner-shell-"));
+    process.env.PLANNER_DATA_DIR = tempDir;
+    window.localStorage.clear();
+    vi.stubGlobal("fetch", createPlannerRouteFetch());
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.unstubAllGlobals();
+    window.localStorage.clear();
+    delete process.env.PLANNER_DATA_DIR;
+    await rm(tempDir, { recursive: true, force: true });
   });
 
-  it("renders next task mode", async () => {
-    render(<PlannerShell />);
+  it("shows the language switcher in English by default and flips planner copy immediately", async () => {
+    const user = userEvent.setup();
+    render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
-    await screen.findByText("Current Focus");
-    expect(screen.getByText("Current Focus")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+    expect(screen.getByRole("heading", { name: "A calm single-day planner on top of the audited scheduler" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "zh");
+
+    expect(screen.getByRole("combobox", { name: "语言" })).toHaveValue("zh");
+    expect(screen.getByRole("heading", { name: "构建在审计调度器之上的平静单日规划器" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存今日状态" })).toBeInTheDocument();
+    expect(screen.getByText("混合时间块队列")).toBeInTheDocument();
   });
 
-  it("toggles to global day mode", async () => {
-    render(<PlannerShell />);
+  it("persists the selected language after remount", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
-    await screen.findByText("Current Focus");
-    fireEvent.click(screen.getByRole("button", { name: "Global Day Mode" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "zh");
 
-    expect(screen.getByText("Full planned schedule")).toBeInTheDocument();
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("zh");
+
+    unmount();
+    render(<PlannerShell initialSnapshot={buildSnapshot()} />);
+
+    expect(screen.getByRole("combobox", { name: "语言" })).toHaveValue("zh");
+    expect(screen.getByRole("heading", { name: "构建在审计调度器之上的平静单日规划器" })).toBeInTheDocument();
   });
 
-  it("shows task detail from the global day view", async () => {
-    render(<PlannerShell />);
+  it("completes the full daily planning flow from task creation to schedule generation", async () => {
+    const user = userEvent.setup();
+    render(<PlannerShell initialSnapshot={buildSnapshot()} />);
 
-    await screen.findByText("Current Focus");
-    fireEvent.click(screen.getByRole("button", { name: "Global Day Mode" }));
-    fireEvent.click(screen.getAllByRole("button", { name: /Write planner schema/i })[0]);
-
-    expect(screen.getByText("Task Detail")).toBeInTheDocument();
-    expect(screen.getAllByText("Write planner schema")[0]).toBeInTheDocument();
-  });
-
-  it("submits feedback to the event API", async () => {
-    const fetchMock = vi.mocked(fetch);
-    render(<PlannerShell />);
-
-    await screen.findByText("Current Focus");
-    fireEvent.change(screen.getByLabelText("Actual minutes"), { target: { value: "45" } });
-    fireEvent.change(screen.getByLabelText("Feedback note"), { target: { value: "Wrapped up." } });
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await user.type(screen.getByLabelText("Title"), "Write planner contract");
+    await user.type(screen.getByLabelText("Deadline"), "2026-05-17T23:00");
+    await user.clear(screen.getByLabelText("Duration (minutes)"));
+    await user.type(screen.getByLabelText("Duration (minutes)"), "60");
+    await user.click(screen.getByRole("button", { name: "Create task" }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/event",
-        expect.objectContaining({
-          method: "POST",
-        }),
-      );
+      expect(screen.getByText("Task created and explicit state saved.")).toBeInTheDocument();
     });
+
+    await user.click(screen.getByRole("button", { name: "Save daily state" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Daily state saved and schedule recomputed.")).toBeInTheDocument();
+    });
+
+    expect((await screen.findAllByText("Write planner contract")).length).toBeGreaterThan(0);
+    expect(screen.getByText((_, node) => node?.textContent === "Queue 1")).toBeInTheDocument();
+  });
+
+  it("shows conflict choices and applies a deterministic tradeoff preview", async () => {
+    const user = userEvent.setup();
+    const state = createEmptyPlannerState(new Date("2026-05-17T09:00:00+01:00"));
+    await writePlannerState(
+      {
+        ...state,
+        date: "2026-05-17",
+        planner_metadata: {
+          ...state.planner_metadata,
+          timezone: "Europe/London",
+        },
+        frontend_integration_v1: buildConflictState(),
+      },
+      resolvePlannerStatePaths(tempDir),
+    );
+    const snapshot = await readPlannerFrontendSnapshot();
+    render(<PlannerShell initialSnapshot={snapshot} />);
+
+    expect(await screen.findByRole("button", { name: "Resolve conflict" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Resolve conflict" }));
+    await user.click(screen.getByRole("radio", { name: /do smaller complete task/i }));
+    await user.click(screen.getByRole("button", { name: "Apply choice" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Tradeoff applied for this replan.")).toBeInTheDocument();
+    });
+  });
+
+  it("renders the persisted preview snapshot from the real store", async () => {
+    const snapshot = await readPlannerFrontendSnapshot();
+    render(<PlannerShell initialSnapshot={snapshot} />);
+
+    expect(screen.getAllByText("Create your first task").length).toBeGreaterThan(0);
   });
 });

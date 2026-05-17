@@ -1,4 +1,6 @@
 import { createBaseDay, createDayEvents } from "@/lib/default-day";
+import { buildDayStateFromStructuredTasks, planCurrentTask } from "@/lib/current-task-planner";
+import type { PlanCurrentTaskResponse, StructuredTask } from "@/lib/conversational/schema";
 import { runPlanner } from "@/lib/planner";
 import { buildPlannerInput, createEvent } from "@/lib/planner/mock";
 import type { DayState, PlannerContractOutput, PlannerEvent, TaskStatus } from "@/lib/schema";
@@ -69,6 +71,15 @@ export async function regenerateSchedule(note?: string): Promise<PlannerContract
   const result = await runPlanner(buildPlannerInput(currentState, event));
   await writeCurrentDay(result.updated_state);
   return result;
+}
+
+export async function planStructuredTasksFromNow(
+  tasks: StructuredTask[],
+  now = new Date(),
+): Promise<PlanCurrentTaskResponse> {
+  const dayState = buildDayStateFromStructuredTasks(tasks, now);
+  await writeCurrentDay(dayState);
+  return planCurrentTask(tasks, now);
 }
 
 export async function applyPlannerEvent(event: PlannerEvent): Promise<PlannerContractOutput> {

@@ -1,0 +1,42 @@
+[
+  {
+    "task_id": "task-1",
+    "outcome": "scheduled",
+    "hard_constraint_results": {
+      "dependencies_completed": true,
+      "duration_fits_available_time_block": true,
+      "focus_rule_passed": true,
+      "reasoning_rule_passed": true,
+      "neural_arousal_rule_passed": true
+    },
+    "failure_reasons": [],
+    "ranking_vector": {
+      "deadline_pressure": 180,
+      "dependency_unlocking_priority": 1,
+      "state_match_quality": 0,
+      "duration_fit": 60,
+      "stable_tiebreaker": "task-1"
+    },
+    "explanation": "Scheduled after passing hard constraints and winning the explicit ranking pipeline."
+  },
+  {
+    "task_id": "task-2",
+    "outcome": "scheduled",
+    "hard_constraint_results": {
+      "dependencies_completed": true,
+      "duration_fits_available_time_block": true,
+      "focus_rule_passed": true,
+      "reasoning_rule_passed": true,
+      "neural_arousal_rule_passed": true
+    },
+    "failure_reasons": [],
+    "ranking_vector": {
+      "deadline_pressure": 360,
+      "dependency_unlocking_priority": 0,
+      "state_match_quality": 3,
+      "duration_fit": 30,
+      "stable_tiebreaker": "task-2"
+    },
+    "explanation": "Scheduled after passing hard constraints and winning the explicit ranking pipeline."
+  }
+]

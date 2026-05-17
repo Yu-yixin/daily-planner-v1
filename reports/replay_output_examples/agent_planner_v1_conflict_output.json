@@ -1,0 +1,60 @@
+{
+  "schedule_format": "hybrid_timeblock_queue",
+  "generated_at": "2026-05-16T09:00:00+01:00",
+  "date": "2026-05-16",
+  "timezone": "Europe/London",
+  "recompute_triggers": [
+    "new_task_added",
+    "task_completed",
+    "task_skipped",
+    "task_failed",
+    "deadline_changed",
+    "manual_recompute",
+    "user_state_updated"
+  ],
+  "scheduled": [],
+  "unschedulable_task_ids": [],
+  "conflicts": [
+    {
+      "type": "duration_vs_deadline",
+      "task_id": "task-urgent",
+      "competing_task_id": "task-small",
+      "options": [
+        "split_task_manually",
+        "do_smaller_complete_task",
+        "extend_time_block"
+      ],
+      "explanation": "Urgent task \"Finish deadline brief\" cannot fit the current time block without a user tradeoff."
+    }
+  ],
+  "decision_trace": [
+    {
+      "task_id": "task-urgent",
+      "outcome": "conflict",
+      "hard_constraint_results": {
+        "dependencies_completed": true,
+        "duration_fits_available_time_block": false,
+        "focus_rule_passed": true,
+        "reasoning_rule_passed": true,
+        "neural_arousal_rule_passed": true
+      },
+      "failure_reasons": [],
+      "ranking_vector": null,
+      "explanation": "Urgent task \"Finish deadline brief\" cannot fit the current time block without a user tradeoff."
+    },
+    {
+      "task_id": "task-small",
+      "outcome": "deferred",
+      "hard_constraint_results": {
+        "dependencies_completed": true,
+        "duration_fits_available_time_block": true,
+        "focus_rule_passed": true,
+        "reasoning_rule_passed": true,
+        "neural_arousal_rule_passed": true
+      },
+      "failure_reasons": [],
+      "ranking_vector": null,
+      "explanation": "Deferred until the urgent duration tradeoff is resolved."
+    }
+  ]
+}
